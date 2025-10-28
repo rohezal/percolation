@@ -5,7 +5,7 @@
 
 unsigned int getSquaredDistance(cv::Point2i p1, cv::Point2i p2)
 {
-    return std::abs(p1.x - p2.x) * std::abs(p1.y - p2.y);
+    return std::pow(p1.x - p2.x, 2) + std::pow(p1.y - p2.y, 2);
 }
 
 std::pair<cv::Point2i, cv::Point2i>  getMaximumDistancePoints(std::vector<cv::Point2i> points)
@@ -35,7 +35,7 @@ std::pair<cv::Point2i, cv::Point2i>  getMaximumDistancePoints(std::vector<cv::Po
 float calculateMaximumDistance(std::vector<cv::Point2i> points)
 {
     std::pair<cv::Point2i, cv::Point2i> point_pair = getMaximumDistancePoints(points);
-    const float distance = std::sqrt(std::abs(point_pair.first.x - point_pair.second.x) * std::abs(point_pair.first.y - point_pair.second.y));
+    const float distance = std::sqrt(getSquaredDistance(point_pair.first, point_pair.second));
     return distance;
 
 }
