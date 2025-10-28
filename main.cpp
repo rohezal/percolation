@@ -313,11 +313,24 @@ float percolatePixel(const cv::Mat& image, float w, int N, int M, cv::Point2i cu
     std::pair<std::vector<cv::Point2i>, float> pixels_threshold = step1to4(image, w, N, M,current_pixel);
     std::vector<cv::Point2i> pixels = pixels_threshold.first;
     float threshold = pixels_threshold.second;
+
+    /*
+    const float roundness_skip = calculateRoundnessFC(pixels.size(),N);
+
+
+    if (roundness_skip > 0.6)
+    {
+        return roundness_skip;
+    }
+    */
+
+
+
     //std::cout << "\t Step1to4 done: " << pixels.size() << std::endl;
     std::vector<cv::Point2i> percolated_pixels = step5to8(image,pixels,threshold,w,N+2,M,current_pixel);
     //std::cout << "\t Step5to8 done: " << percolated_pixels.size() << std::endl;
 
-    const float roundness = calculateRoundnessFC(percolated_pixels.size(),N);
+    const float roundness = calculateRoundnessFC(percolated_pixels.size(),M);
     return roundness;
 }
 
@@ -419,8 +432,10 @@ int main()
     cv::cvtColor(image, gray, cv::COLOR_BGR2GRAY);
     //cv::resize(gray,gray,cv::Size(gray.cols/2,gray.rows/2));
 
+    /*
     cv::imshow("image", gray);
     cv::waitKey();
+    */
 
     cv::Mat percolatedImage = percolation(gray,w,N,M);
     std::cout << "percolatedImage done" << std::endl;
@@ -432,9 +447,10 @@ int main()
 
     imwrite("../results/"+image_name_without_extension+"_result_image.png",output_image);
 
+    /*
     cv::imshow("image", percolatedImage);
     cv::waitKey();
-
+    */
 
     return 0;
     // TIP See CLion help at <a href="https://www.jetbrains.com/help/clion/">jetbrains.com/help/clion/</a>. Also, you can try interactive lessons for CLion by selecting 'Help | Learn IDE Features' from the main menu.
