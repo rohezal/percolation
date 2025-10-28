@@ -7,12 +7,12 @@
 // TIP To <b>Run</b> code, press <shortcut actionId="Run"/> or click the <icon src="AllIcons.Actions.Execute"/> icon in the gutter.
 
 
-unsigned int getSquaredDistance(cv::Point2i p1, cv::Point2i p2)
+unsigned int getSquaredDistance(const cv::Point2i p1, const cv::Point2i p2)
 {
     return std::pow(p1.x - p2.x, 2) + std::pow(p1.y - p2.y, 2);
 }
 
-std::pair<cv::Point2i, cv::Point2i>  getMaximumDistancePoints(std::vector<cv::Point2i> points)
+std::pair<cv::Point2i, cv::Point2i>  getMaximumDistancePoints(const std::vector<cv::Point2i>& points)
 {
     uint32_t distance = 0;
     cv::Point2i a_point;
@@ -36,7 +36,7 @@ std::pair<cv::Point2i, cv::Point2i>  getMaximumDistancePoints(std::vector<cv::Po
     return std::make_pair(a_point, b_point);
 }
 
-float calculateMaximumDistance(std::vector<cv::Point2i> points)
+float calculateMaximumDistance(const std::vector<cv::Point2i>& points)
 {
     std::pair<cv::Point2i, cv::Point2i> point_pair = getMaximumDistancePoints(points);
     const float distance = std::sqrt(getSquaredDistance(point_pair.first, point_pair.second));
@@ -44,7 +44,7 @@ float calculateMaximumDistance(std::vector<cv::Point2i> points)
 
 }
 
-int calculateThreshold(cv::Mat& image, std::vector<cv::Point2i> pixels, int old_t, int w)
+int calculateThreshold(const  cv::Mat& image, const  std::vector<cv::Point2i>& pixels, int old_t, int w)
 {
     int best_t = 0;
     for (int i = 0; i < pixels.size(); i++)
@@ -56,9 +56,9 @@ int calculateThreshold(cv::Mat& image, std::vector<cv::Point2i> pixels, int old_
     return std::max(best_t, old_t) + w ;
 }
 
-float calculateRoundnessFC(std::vector<cv::Point2i> pixels, int N)
+float calculateRoundnessFC(const int size, const int N)
 {
-    const float result = (4*pixels.size()) / (std::numbers::pi * N*N);
+    const float result = (4*size) / (std::numbers::pi * N*N);
     return result;
 }
 
@@ -96,15 +96,18 @@ bool isValidPosition(const cv::Mat& image, const cv::Point2i point)
 
 bool isInVector(const cv::Point2i point, const std::vector<cv::Point2i>& pixels)
 {
+    /*
     for (int i = 0; i < pixels.size(); i++) {
         if (point == pixels[i]) {
             return true;
         }
     }
-    return false;
+    return false;*/
+
+    return std::find(pixels.begin(), pixels.end(), point) != pixels.end();
 }
 
-std::vector<cv::Point2i> getNeighbours(std::vector<cv::Point2i>& pixels, cv::Mat& image)
+std::vector<cv::Point2i> getNeighbours(const std::vector<cv::Point2i>& pixels, const cv::Mat& image)
 {
     std::vector<cv::Point2i> visitedPixels;
 
@@ -189,7 +192,7 @@ std::vector<cv::Point2i> getNeighbours(std::vector<cv::Point2i>& pixels, cv::Mat
     return visitedPixels;
 }
 
-std::pair<std::vector<cv::Point2i>, float> step1to4(cv::Mat& image, float w, int N, int M, cv::Point2i position) {
+std::pair<std::vector<cv::Point2i>, float> step1to4(const cv::Mat& image, float w, int N, int M, cv::Point2i position) {
     std::vector<cv::Point2i> pixels;
     float threshold = image.at<uint8_t>(position);
 
@@ -255,7 +258,7 @@ std::pair<std::vector<cv::Point2i>, float> step1to4(cv::Mat& image, float w, int
     return std::make_pair(pixels,threshold);
 }
 
-std::vector<cv::Point2i> step5to8(cv::Mat& image, std::vector<cv::Point2i>& pixels, float threshold, float w, int N, int M, cv::Point2i centerOfWindow)
+std::vector<cv::Point2i> step5to8(const cv::Mat& image, std::vector<cv::Point2i>& pixels, float threshold, float w, int N, int M, cv::Point2i centerOfWindow)
 {
     //for starting take the starting pixel and add it to visited pixels aka Dp
 
@@ -304,7 +307,7 @@ bool isValidPosition(const cv::Mat& image, int N, int M, int x, int y)
     return (x-M/2 > 0 && x+M/2 < image.cols) && (y-M/2 > 0 && y+M/2 < image.rows);
 }
 
-float percolatePixel(cv::Mat& image, float w, int N, int M, cv::Point2i current_pixel )
+float percolatePixel(const cv::Mat& image, float w, int N, int M, cv::Point2i current_pixel )
 {
     //std::cout << "Starting with pixel " << current_pixel.x << " " << current_pixel.y << std::endl;
     std::pair<std::vector<cv::Point2i>, float> pixels_threshold = step1to4(image, w, N, M,current_pixel);
@@ -314,14 +317,14 @@ float percolatePixel(cv::Mat& image, float w, int N, int M, cv::Point2i current_
     std::vector<cv::Point2i> percolated_pixels = step5to8(image,pixels,threshold,w,N+2,M,current_pixel);
     //std::cout << "\t Step5to8 done: " << percolated_pixels.size() << std::endl;
 
-    const float roundness = calculateRoundnessFC(percolated_pixels,N);
+    const float roundness = calculateRoundnessFC(percolated_pixels.size(),N);
     return roundness;
 }
 
 
 
 
-cv::Mat percolation(cv::Mat& image, float w, int N, int M)
+cv::Mat percolation(const cv::Mat& image, float w, int N, int M)
 {
     cv::Mat resultImage(image.rows, image.cols,CV_32F,1.0f); // 1.0 because 1.0 is background in percolation
 
@@ -331,6 +334,10 @@ cv::Mat percolation(cv::Mat& image, float w, int N, int M)
         std::cout << "Line: " << y << " of " << image.rows  << std::endl;
         for (int x = 0; x < image.cols; x++)
         {
+            if (x % 100 == 0)
+            {
+                std::cout << "\tLine: " << y << " reached " << x << " of " << image.cols  << std::endl;
+            }
             if (isValidPosition(image,N,M,x,y))
             {
                 resultImage.at<float>(y,x) = percolatePixel(image, w, N, M, cv::Point2i(x,y));
@@ -389,7 +396,7 @@ int main()
     //
 
     std::string image_path = "../data/";
-    std::string image_name = "crack_region.png";
+    std::string image_name = "crack_small.png";
 
     int dot_position = image_name.find_first_of(".");
 
