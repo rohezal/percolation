@@ -3,6 +3,8 @@
 #include <string_view>
 #include <vector>
 #include <ranges>
+#include <chrono>
+#include <fstream>
 #include "opencv4/opencv2/opencv.hpp"
 // TIP To <b>Run</b> code, press <shortcut actionId="Run"/> or click the <icon src="AllIcons.Actions.Execute"/> icon in the gutter.
 
@@ -307,22 +309,33 @@ bool isValidPosition(const cv::Mat& image, int N, int M, int x, int y)
     return (x-M/2 > 0 && x+M/2 < image.cols) && (y-M/2 > 0 && y+M/2 < image.rows);
 }
 
-float percolatePixel(const cv::Mat& image, float w, int N, int M, cv::Point2i current_pixel )
+float percolatePixel(const cv::Mat& image, float w, int N, int M, cv::Point2i current_pixel, int skip=-1 )
 {
     //std::cout << "Starting with pixel " << current_pixel.x << " " << current_pixel.y << std::endl;
     std::pair<std::vector<cv::Point2i>, float> pixels_threshold = step1to4(image, w, N, M,current_pixel);
     std::vector<cv::Point2i> pixels = pixels_threshold.first;
     float threshold = pixels_threshold.second;
 
-    /*
+
     const float roundness_skip = calculateRoundnessFC(pixels.size(),N);
 
 
-    if (roundness_skip > 0.6)
+    if (roundness_skip > 0.8 && skip > 0)
     {
-        return roundness_skip;
+        int avg_color_sum = 0;
+        uint8_t min_color = 255;
+        for (int i = 0; i < pixels.size(); i++) {
+            avg_color_sum += image.at<uint8_t>(pixels[i]);
+            min_color = std::min(min_color,image.at<uint8_t>(pixels[i]));
+        }
+
+        float avg_color = ((float)avg_color_sum)/pixels.size();
+        if (avg_color > 120 && min_color > 80)
+        {
+            return roundness_skip;
+        }
     }
-    */
+
 
 
 
@@ -337,14 +350,15 @@ float percolatePixel(const cv::Mat& image, float w, int N, int M, cv::Point2i cu
 
 
 
-cv::Mat percolation(const cv::Mat& image, float w, int N, int M)
+cv::Mat percolation(const cv::Mat& image, float w, int N, int M, int skip_threshold=-1)
 {
     cv::Mat resultImage(image.rows, image.cols,CV_32F,1.0f); // 1.0 because 1.0 is background in percolation
 
-    #pragma omp parallel for
+
     for (int y = 0; y < image.rows; y++)
     {
         std::cout << "Line: " << y << " of " << image.rows  << std::endl;
+        #pragma omp parallel for
         for (int x = 0; x < image.cols; x++)
         {
             if (x % 100 == 0)
@@ -353,7 +367,7 @@ cv::Mat percolation(const cv::Mat& image, float w, int N, int M)
             }
             if (isValidPosition(image,N,M,x,y))
             {
-                resultImage.at<float>(y,x) = percolatePixel(image, w, N, M, cv::Point2i(x,y));
+                resultImage.at<float>(y,x) = percolatePixel(image, w, N, M, cv::Point2i(x,y),skip_threshold);
             }
         }
     }
@@ -399,6 +413,7 @@ int main()
     int M = 41;
     float Ts_for_FC = 0.6f;
     float w = 1;
+    int skip_threshold = 128;
 
     /*
     unittest_isInVector();
@@ -420,7 +435,7 @@ int main()
         image_name_without_extension = image_name.substr(0,dot_position);
     }
 
-    std::cout << image_name_without_extension << std::endl;
+    image_name_without_extension += "-08";
 
     //auto x = std::views::split(image_name,".").front();
 
@@ -436,16 +451,28 @@ int main()
     cv::imshow("image", gray);
     cv::waitKey();
     */
+    auto start = std::chrono::high_resolution_clock::now();
 
-    cv::Mat percolatedImage = percolation(gray,w,N,M);
-    std::cout << "percolatedImage done" << std::endl;
+    cv::Mat percolatedImage = percolation(gray,w,N,M,skip_threshold);
+    auto end = std::chrono::high_resolution_clock::now();
+    auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(end - start);
+
+
+    std::string skip_string = std::to_string(skip_threshold);
+    std::cout << "Runtime: " << duration.count() << std::endl;
+    std::ofstream outfile ("../results/runtime_"+image_name_without_extension+"_"+skip_string+".txt");
+    outfile << "Runtime: " << duration.count() << std::endl;
+    outfile.close();
+
+
     cv::Mat output_image;
-
-
-
     percolatedImage.convertTo(output_image, CV_8U, 255.0);
+    imwrite("../results/"+image_name_without_extension+"_"+skip_string+"_result_image.png",output_image);
+    cv::Mat binary_image;
+    cv::threshold(output_image,binary_image,128,255,cv::THRESH_BINARY);
+    imwrite("../results/"+image_name_without_extension+"_"+skip_string+"_binary_image.png",binary_image);
 
-    imwrite("../results/"+image_name_without_extension+"_result_image.png",output_image);
+
 
     /*
     cv::imshow("image", percolatedImage);
