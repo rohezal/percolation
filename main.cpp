@@ -390,7 +390,7 @@ cv::Mat percolation(const cv::Mat& image, float w, int N, int M, int skip_thresh
     return resultImage;
 }
 
-void filterPixelWithPercolation(const cv::Mat& image, const cv::Point2i& current_pixel, std::map<std::pair<int,int>, float>& crack_pixels, std::map<std::pair<int,int>, float>& background_pixels,  float fc_max, float radius_max, int N, std::set<std::pair<int,int> >& all_classied_pixels)
+void filterPixelWithPercolation(const cv::Mat& image, const cv::Point2i& current_pixel, std::map<std::pair<int,int>, float>& crack_pixels, std::map<std::pair<int,int>, float>& background_pixels,  float fc_max, float radius_max, int N, std::set<std::pair<int,int> >& all_classified_pixels)
 {
     std::vector<cv::Point2i> pixels;
     pixels.push_back(current_pixel);
@@ -400,7 +400,7 @@ void filterPixelWithPercolation(const cv::Mat& image, const cv::Point2i& current
     std::vector<cv::Point2i> neighbours;;
     std::map<std::pair<int,int>, float> potential_crack_pixels;
 
-    int old_size = potential_crack_pixels.size();
+    int old_size = 0;
     const int limit = 20;
     int counter = 0;
 
@@ -415,14 +415,17 @@ void filterPixelWithPercolation(const cv::Mat& image, const cv::Point2i& current
                 std::pair<int,int> temp_coords;
                 temp_coords.first = neighbours[i].x;
                 temp_coords.second = neighbours[i].y;
-                all_classied_pixels.insert(std::make_pair(neighbours[i].x,neighbours[i].y));
+                all_classified_pixels.insert(std::make_pair(neighbours[i].x, neighbours[i].y));
 
                 potential_crack_pixels[temp_coords] = image.at<uint8_t>(neighbours[i]);
             }
         }
 
         pixels.clear();
-        for(auto it = potential_crack_pixels.begin(); it != potential_crack_pixels.end(); ++it)
+
+        auto it = potential_crack_pixels.begin();
+        std::advance(it, old_size - 1);
+        for(; it != potential_crack_pixels.end(); ++it)
         {
             const std::pair<int,int> temp_coords = it->first;
             pixels.push_back(cv::Point2i(temp_coords.first,temp_coords.second));
