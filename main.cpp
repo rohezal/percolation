@@ -232,7 +232,7 @@ std::set<std::pair<int,int> > getNeighbours(const std::set<std::pair<int,int> >&
         }
 
         //else if (!isInVector(new_pixel,visitedPixels) && !isInSet(new_pixel,pixels) && isValidPosition(image,new_pixel))
-        else if (!(visitedPixels.contains(new_pixel) ) && !isInSet(new_pixel,pixels) && isValidPosition(image,new_pixel))
+        else if (!(visitedPixels.contains(new_pixel) ) && !pixels.contains(new_pixel) && isValidPosition(image,new_pixel))
         {
             visitedPixels.insert(new_pixel);
         }
@@ -245,7 +245,7 @@ std::set<std::pair<int,int> > getNeighbours(const std::set<std::pair<int,int> >&
         {
             //do nothing
         }
-        else if (!(visitedPixels.contains(new_pixel) ) && !isInSet(new_pixel,pixels) && isValidPosition(image,new_pixel))
+        else if (!(visitedPixels.contains(new_pixel) ) && !pixels.contains(new_pixel) && isValidPosition(image,new_pixel))
         {
             visitedPixels.insert(new_pixel);
         }
@@ -258,7 +258,7 @@ std::set<std::pair<int,int> > getNeighbours(const std::set<std::pair<int,int> >&
         {
             //do nothing
         }
-        else if (!(visitedPixels.contains(new_pixel) ) && !isInSet(new_pixel,pixels) && isValidPosition(image,new_pixel))
+        else if (!(visitedPixels.contains(new_pixel) ) && !pixels.contains(new_pixel) && isValidPosition(image,new_pixel))
         {
             visitedPixels.insert(new_pixel);
         }
@@ -271,7 +271,7 @@ std::set<std::pair<int,int> > getNeighbours(const std::set<std::pair<int,int> >&
         {
             //do nothing
         }
-        else if (!(visitedPixels.contains(new_pixel) ) && !isInSet(new_pixel,pixels) && isValidPosition(image,new_pixel))
+        else if (!(visitedPixels.contains(new_pixel) ) && !pixels.contains(new_pixel) && isValidPosition(image,new_pixel))
         {
             visitedPixels.insert(new_pixel);
         }
@@ -283,7 +283,7 @@ std::set<std::pair<int,int> > getNeighbours(const std::set<std::pair<int,int> >&
         {
             //do nothing
         }
-        else if (!(visitedPixels.contains(new_pixel) ) && !isInSet(new_pixel,pixels) && isValidPosition(image,new_pixel))
+        else if (!(visitedPixels.contains(new_pixel) ) && !pixels.contains(new_pixel) && isValidPosition(image,new_pixel))
         {
             visitedPixels.insert(new_pixel);
         }
@@ -295,7 +295,7 @@ std::set<std::pair<int,int> > getNeighbours(const std::set<std::pair<int,int> >&
         {
             //do nothing
         }
-        else if (!(visitedPixels.contains(new_pixel) ) && !isInSet(new_pixel,pixels) && isValidPosition(image,new_pixel))
+        else if (!(visitedPixels.contains(new_pixel) ) && !pixels.contains(new_pixel) && isValidPosition(image,new_pixel))
         {
             visitedPixels.insert(new_pixel);
         }
@@ -307,7 +307,7 @@ std::set<std::pair<int,int> > getNeighbours(const std::set<std::pair<int,int> >&
         {
             //do nothing
         }
-        else if (!(visitedPixels.contains(new_pixel) ) && !isInSet(new_pixel,pixels) && isValidPosition(image,new_pixel))
+        else if (!(visitedPixels.contains(new_pixel) ) && !pixels.contains(new_pixel) && isValidPosition(image,new_pixel))
         {
             visitedPixels.insert(new_pixel);
         }
@@ -319,7 +319,7 @@ std::set<std::pair<int,int> > getNeighbours(const std::set<std::pair<int,int> >&
         {
             //do nothing
         }
-        else if (!(visitedPixels.contains(new_pixel) ) && !isInSet(new_pixel,pixels) && isValidPosition(image,new_pixel))
+        else if (!(visitedPixels.contains(new_pixel) ) && !pixels.contains(new_pixel) && isValidPosition(image,new_pixel))
         {
             visitedPixels.insert(new_pixel);
         }
@@ -331,7 +331,7 @@ std::set<std::pair<int,int> > getNeighbours(const std::set<std::pair<int,int> >&
         {
             //do nothing
         }
-        else if (!(visitedPixels.contains(new_pixel) ) && !isInSet(new_pixel,pixels) && isValidPosition(image,new_pixel))
+        else if (!(visitedPixels.contains(new_pixel) ) && !pixels.contains(new_pixel) && isValidPosition(image,new_pixel))
         {
             visitedPixels.insert(new_pixel);
         }
