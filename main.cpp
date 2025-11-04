@@ -212,9 +212,9 @@ std::vector<cv::Point2i> getNeighbours(const std::vector<cv::Point2i>& pixels, c
     return visitedPixels;
 }
 
-std::vector<std::pair<int,int> > getNeighbours(const std::set<std::pair<int,int> >& pixels, const cv::Mat& image, const std::set<std::pair<int,int> >& visitedPixelsPastRuns)
+std::set<std::pair<int,int> > getNeighbours(const std::set<std::pair<int,int> >& pixels, const cv::Mat& image, const std::set<std::pair<int,int> >& visitedPixelsPastRuns)
 {
-    std::vector<std::pair<int,int> > visitedPixels;
+    std::set<std::pair<int,int> > visitedPixels;
 
 
     for (auto i = pixels.begin(); i != pixels.end(); i++)
@@ -232,9 +232,9 @@ std::vector<std::pair<int,int> > getNeighbours(const std::set<std::pair<int,int>
         }
 
         //else if (!isInVector(new_pixel,visitedPixels) && !isInSet(new_pixel,pixels) && isValidPosition(image,new_pixel))
-        else if (!(std::ranges::find(visitedPixels,new_pixel) != visitedPixels.end()) && !isInSet(new_pixel,pixels) && isValidPosition(image,new_pixel))
+        else if (!(visitedPixels.contains(new_pixel) ) && !isInSet(new_pixel,pixels) && isValidPosition(image,new_pixel))
         {
-            visitedPixels.push_back(new_pixel);
+            visitedPixels.insert(new_pixel);
         }
 
         //top middle
@@ -245,9 +245,9 @@ std::vector<std::pair<int,int> > getNeighbours(const std::set<std::pair<int,int>
         {
             //do nothing
         }
-        else if (!(std::ranges::find(visitedPixels,new_pixel) != visitedPixels.end()) && !isInSet(new_pixel,pixels) && isValidPosition(image,new_pixel))
+        else if (!(visitedPixels.contains(new_pixel) ) && !isInSet(new_pixel,pixels) && isValidPosition(image,new_pixel))
         {
-            visitedPixels.push_back(new_pixel);
+            visitedPixels.insert(new_pixel);
         }
 
         //top right
@@ -258,9 +258,9 @@ std::vector<std::pair<int,int> > getNeighbours(const std::set<std::pair<int,int>
         {
             //do nothing
         }
-        else if (!(std::ranges::find(visitedPixels,new_pixel) != visitedPixels.end()) && !isInSet(new_pixel,pixels) && isValidPosition(image,new_pixel))
+        else if (!(visitedPixels.contains(new_pixel) ) && !isInSet(new_pixel,pixels) && isValidPosition(image,new_pixel))
         {
-            visitedPixels.push_back(new_pixel);
+            visitedPixels.insert(new_pixel);
         }
 
 
@@ -271,9 +271,9 @@ std::vector<std::pair<int,int> > getNeighbours(const std::set<std::pair<int,int>
         {
             //do nothing
         }
-        else if (!(std::ranges::find(visitedPixels,new_pixel) != visitedPixels.end()) && !isInSet(new_pixel,pixels) && isValidPosition(image,new_pixel))
+        else if (!(visitedPixels.contains(new_pixel) ) && !isInSet(new_pixel,pixels) && isValidPosition(image,new_pixel))
         {
-            visitedPixels.push_back(new_pixel);
+            visitedPixels.insert(new_pixel);
         }
 
         //middle
@@ -283,9 +283,9 @@ std::vector<std::pair<int,int> > getNeighbours(const std::set<std::pair<int,int>
         {
             //do nothing
         }
-        else if (!(std::ranges::find(visitedPixels,new_pixel) != visitedPixels.end()) && !isInSet(new_pixel,pixels) && isValidPosition(image,new_pixel))
+        else if (!(visitedPixels.contains(new_pixel) ) && !isInSet(new_pixel,pixels) && isValidPosition(image,new_pixel))
         {
-            visitedPixels.push_back(new_pixel);
+            visitedPixels.insert(new_pixel);
         }
 
         //right
@@ -295,9 +295,9 @@ std::vector<std::pair<int,int> > getNeighbours(const std::set<std::pair<int,int>
         {
             //do nothing
         }
-        else if (!(std::ranges::find(visitedPixels,new_pixel) != visitedPixels.end()) && !isInSet(new_pixel,pixels) && isValidPosition(image,new_pixel))
+        else if (!(visitedPixels.contains(new_pixel) ) && !isInSet(new_pixel,pixels) && isValidPosition(image,new_pixel))
         {
-            visitedPixels.push_back(new_pixel);
+            visitedPixels.insert(new_pixel);
         }
 
         //bottom left
@@ -307,9 +307,9 @@ std::vector<std::pair<int,int> > getNeighbours(const std::set<std::pair<int,int>
         {
             //do nothing
         }
-        else if (!(std::ranges::find(visitedPixels,new_pixel) != visitedPixels.end()) && !isInSet(new_pixel,pixels) && isValidPosition(image,new_pixel))
+        else if (!(visitedPixels.contains(new_pixel) ) && !isInSet(new_pixel,pixels) && isValidPosition(image,new_pixel))
         {
-            visitedPixels.push_back(new_pixel);
+            visitedPixels.insert(new_pixel);
         }
 
         //bottom middle
@@ -319,9 +319,9 @@ std::vector<std::pair<int,int> > getNeighbours(const std::set<std::pair<int,int>
         {
             //do nothing
         }
-        else if (!(std::ranges::find(visitedPixels,new_pixel) != visitedPixels.end()) && !isInSet(new_pixel,pixels) && isValidPosition(image,new_pixel))
+        else if (!(visitedPixels.contains(new_pixel) ) && !isInSet(new_pixel,pixels) && isValidPosition(image,new_pixel))
         {
-            visitedPixels.push_back(new_pixel);
+            visitedPixels.insert(new_pixel);
         }
 
         //bottom middle
@@ -331,11 +331,14 @@ std::vector<std::pair<int,int> > getNeighbours(const std::set<std::pair<int,int>
         {
             //do nothing
         }
-        else if (!(std::ranges::find(visitedPixels,new_pixel) != visitedPixels.end()) && !isInSet(new_pixel,pixels) && isValidPosition(image,new_pixel))
+        else if (!(visitedPixels.contains(new_pixel) ) && !isInSet(new_pixel,pixels) && isValidPosition(image,new_pixel))
         {
-            visitedPixels.push_back(new_pixel);
+            visitedPixels.insert(new_pixel);
         }
     }
+
+    //std::vector<std::pair<int,int>> visitedPixelsVector(visitedPixels.begin(),visitedPixels.end());
+
     return visitedPixels;
 }
 
@@ -531,12 +534,11 @@ cv::Mat percolation(const cv::Mat& image, float w, int N, int M, int skip_thresh
 
 void filterPixelWithPercolation(const cv::Mat& image, const cv::Point2i& current_pixel, std::map<std::pair<int,int>, float>& crack_pixels, std::map<std::pair<int,int>, float>& background_pixels,  float fc_max, float radius_max, int N, std::set<std::pair<int,int> >& all_classified_pixels)
 {
-    std::vector<cv::Point2i> pixels; //all pixels we have to look at. start with the central pixel / current pixel
-    pixels.push_back(current_pixel);
     const uint8_t color_limit = (uint8_t) (fc_max * 255); //set the threshold
 
 
-    std::vector<std::pair<int,int> > neighbours; //the pixels next to the pixels in the pixels vector
+    std::set<std::pair<int,int> > neighbours;
+    //std::vector<std::pair<int,int> > neighbours; //the pixels next to the pixels in the pixels vector
     std::map<std::pair<int,int>, float> potential_crack_pixels; //potential_crack_pixels are the pixels which might be part of the crack. check them and write them in crack or background: potential_crack_pixels
     std::set<std::pair<int,int> > new_potential_crack_pixels; //potential_crack_pixels are the pixels which might be part of the crack. check them and write them in crack or background: potential_crack_pixels
 
@@ -557,9 +559,9 @@ void filterPixelWithPercolation(const cv::Mat& image, const cv::Point2i& current
         new_potential_crack_pixels.clear();
 
         old_size = new_potential_crack_pixels.size();
-        for (int i = 0; i < neighbours.size(); i++)
+        for (auto i = neighbours.begin(); i != neighbours.end(); ++i)
         {
-            const std::pair<int,int> current_point = neighbours[i];
+            const std::pair<int,int> current_point = *i;
             if ( image.at<uint8_t>(current_point.second,current_point.first)  < color_limit)
             {
                 //all_classified_pixels.insert(std::make_pair(neighbours[i].x, neighbours[i].y));
@@ -569,17 +571,7 @@ void filterPixelWithPercolation(const cv::Mat& image, const cv::Point2i& current
             }
         }
 
-        pixels.clear();
-
-        auto it = new_potential_crack_pixels.begin(); //
-        //std::advance(it, old_size - 1);
-        for(; it != new_potential_crack_pixels.end(); ++it)
-        {
-            //const std::pair<int,int> temp_coords = it->first;
-            //set_of_all_added_pixels.insert(temp_coords);
-            set_of_all_added_pixels.insert(*it);
-        }
-
+        set_of_all_added_pixels.insert(new_potential_crack_pixels.begin(),new_potential_crack_pixels.end());
         neighbours.clear();
 
         counter++;
@@ -643,39 +635,6 @@ void filterPixelWithPercolation(const cv::Mat& image, const cv::Point2i& current
         all_classified_pixels.insert(set_of_all_added_pixels.begin(),set_of_all_added_pixels.end());
 
     }
-
-    /*
-    if (counter >= limit)
-    {
-        std::cout << "\t Limited hit Output:" << std::endl;
-
-        for(auto it = potential_crack_pixels.begin(); it != potential_crack_pixels.end(); ++it)
-        {
-
-            const std::pair<int,int> convert_coords = it->first;
-            std::cout << "\t" << convert_coords.first << " " << convert_coords.second << std::endl;
-
-        }
-    }
-    */
-
-
-
-
-
-    //check if FC < FC_max for all the percolated pixels
-    //check is radius (distance?) is smaller the radius max. take radius * 2, maybe?
-
-    /*
-
-    The pixel of the image which needs denoising processing is set as center pixel P, the pixel P is added to the percolation region Dp, the parameters FcMax and radiusMax are initialized.
-    The eight neighboring regions of Dp are defined as the candidate region Dc. The pixels in Dc with brightness less than FcMax × 255 are percolated and added to Dp.
-    When the percolation region Dp is not updated, the process goes to step 4; otherwise the process goes back to step 2.
-    Calculate the radius of circumcircle of the percolation region Dp, and calculate Fc according to the formula 3 at the same time.
-    If Fc>FcMax||radius < radiusMax, the percolation region Dp is the noise region, and all the pixels in Dp are determined to be background pixels; otherwise, these pixels are determined to be crack pixels.
-
-
-     */
 }
 
 std::pair<std::map<std::pair<int,int>, float>,  std::map<std::pair<int,int>, float> >  percolationFilter(cv::Mat image, float fc_max, float radius_max, int M)
@@ -762,7 +721,7 @@ void unittest_filter()
 {
     std::string image_path = "../results/";
     //std::string image_name = "crack_small_128_result_image_08.png";
-    std::string image_name = "crack_small_128_result_image_08.png";
+    std::string image_name = "crack_large_128_result_image.png";
 
     int dot_position = image_name.find_first_of(".");
 
