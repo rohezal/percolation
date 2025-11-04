@@ -588,20 +588,34 @@ void filterPixelWithPercolation(const cv::Mat& image, const cv::Point2i& current
 
         if (counter >= limit)
         {
-            std::cout << "[" << current_pixel << "] Limit reached, sizeof found potential pixels: " << potential_crack_pixels.size() << std::endl;
+            //std::cout << "[" << current_pixel << "] Limit reached, sizeof found potential pixels: " << potential_crack_pixels.size() << std::endl;
             break;
         }
 
 
     }while(potential_crack_pixels.size() != old_size);
 
+    int minx=INT_MAX, miny=INT_MAX, maxx=0, maxy=0;
+    for (auto it = pixels_testrun.begin(); it != pixels_testrun.end(); ++it)
+    {
+            minx=std::min(it->first,minx);
+            miny=std::min(it->second,minx);
+            maxx=std::max(it->first,minx);
+            maxy=std::max(it->second,minx);
 
-    float fc = calculateRoundnessFC(potential_crack_pixels.size() ,N);
+    }
+
+    const int radius_x = (maxx-minx)/2;
+    const int radius_y = (maxy-miny)/2;
+    const int radius_longest_side = std::max(radius_x,radius_y);
+
+
+    float fc = calculateRoundnessFC(potential_crack_pixels.size() ,radius_longest_side);
     std::vector<cv::Point2i> result_pixels;
 
-    for(auto it = potential_crack_pixels.begin(); it != potential_crack_pixels.end(); ++it)
+    for(auto it = pixels_testrun.begin(); it != pixels_testrun.end(); ++it)
     {
-        const std::pair<int,int> convert_coords = it->first;
+        const std::pair<int,int> convert_coords = *it;
         result_pixels.push_back(cv::Point2i(convert_coords.first,convert_coords.second));
     }
 
@@ -679,26 +693,28 @@ std::pair<std::map<std::pair<int,int>, float>,  std::map<std::pair<int,int>, flo
 
             if (all_classified_points.find(current_pixel_as_pair) != all_classified_points.end())
             {
-                std::cout << x << " " << y << " is in set. Skipped " << std::endl;
+                //std::cout << x << " " << y << " is in set. Skipped " << std::endl;
                 continue;
             }
             else if (crack_pixels.find( current_pixel_as_pair) != crack_pixels.end())
             {
-                std::cout << x << " " << y << " Crack Skipped " << std::endl;
+                //std::cout << x << " " << y << " Crack Skipped " << std::endl;
                 continue;
             }
 
             else if (background_pixels.find( current_pixel_as_pair) != background_pixels.end())
             {
-                std::cout << x << " " << y << " Background Skipped " << std::endl;
+                //std::cout << x << " " << y << " Background Skipped " << std::endl;
                 continue;
             }
             else
             {
+                /*
                 if (x % 100 == 0)
                 {
                     std::cout << "\tLine: " << y << " reached " << x << " of " << image.cols  << std::endl;
                 }
+                */
                 if (isValidPosition(image,M,x,y))
                 {
                     filterPixelWithPercolation(image,cv::Point2i(x,y),crack_pixels,background_pixels,fc_max,radius_max, M,all_classified_points);
