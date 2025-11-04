@@ -557,7 +557,7 @@ void filterPixelWithPercolation(const cv::Mat& image, const cv::Point2i& current
         neighbours = getNeighbours(new_potential_crack_pixels,image, set_of_all_added_pixels);
         new_potential_crack_pixels.clear();
 
-        old_size = potential_crack_pixels.size();
+        old_size = new_potential_crack_pixels.size();
         for (int i = 0; i < neighbours.size(); i++)
         {
             if ( image.at<uint8_t>(neighbours[i])  < color_limit)
@@ -567,20 +567,20 @@ void filterPixelWithPercolation(const cv::Mat& image, const cv::Point2i& current
                 temp_coords.second = neighbours[i].y;
                 //all_classified_pixels.insert(std::make_pair(neighbours[i].x, neighbours[i].y));
 
-                potential_crack_pixels[temp_coords] = image.at<uint8_t>(neighbours[i]);
+                //potential_crack_pixels[temp_coords] = image.at<uint8_t>(neighbours[i]);
                 new_potential_crack_pixels.insert(temp_coords);
             }
         }
 
         pixels.clear();
 
-        auto it = potential_crack_pixels.begin(); // 
+        auto it = new_potential_crack_pixels.begin(); //
         //std::advance(it, old_size - 1);
-        for(; it != potential_crack_pixels.end(); ++it)
+        for(; it != new_potential_crack_pixels.end(); ++it)
         {
-            const std::pair<int,int> temp_coords = it->first;
-            //pixels.push_back(cv::Point2i(temp_coords.first,temp_coords.second));
-            set_of_all_added_pixels.insert(temp_coords);
+            //const std::pair<int,int> temp_coords = it->first;
+            //set_of_all_added_pixels.insert(temp_coords);
+            set_of_all_added_pixels.insert(*it);
         }
 
         neighbours.clear();
@@ -633,8 +633,6 @@ void filterPixelWithPercolation(const cv::Mat& image, const cv::Point2i& current
             background_pixels[convert_coords] = image.at<uint8_t>(convert_coords.second,convert_coords.first);
         }
         all_classified_pixels.insert(set_of_all_added_pixels.begin(),set_of_all_added_pixels.end());
-
-
     }
     //Background Check failed. Save all pixels as crack pixels
     else
