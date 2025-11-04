@@ -126,7 +126,8 @@ bool isInSet(const cv::Point2i point, const std::set<std::pair<int,int> >& pixel
     return false;*/
     const std::pair<int,int> point_pair(point.x,point.y);
 
-    return std::find(pixels.begin(), pixels.end(), point_pair) != pixels.end();
+    return pixels.contains(point_pair);
+    //return std::find(pixels.begin(), pixels.end(), point_pair) != pixels.end();
 }
 
 std::vector<cv::Point2i> getNeighbours(const std::vector<cv::Point2i>& pixels, const cv::Mat& image)
@@ -545,15 +546,15 @@ void filterPixelWithPercolation(const cv::Mat& image, const cv::Point2i& current
     const int limit = 20;
     int counter = 0;
 
-    std::set<std::pair<int,int> > pixels_testrun; //potential_crack_pixels are the pixels which might be part of the crack. check them and write them in crack or background: potential_crack_pixels
-    pixels_testrun.insert(std::make_pair(current_pixel.x, current_pixel.y));
+    std::set<std::pair<int,int> > set_of_all_added_pixels; //potential_crack_pixels are the pixels which might be part of the crack. check them and write them in crack or background: potential_crack_pixels
+    set_of_all_added_pixels.insert(std::make_pair(current_pixel.x, current_pixel.y));
     new_potential_crack_pixels.insert(std::make_pair(current_pixel.x, current_pixel.y));
 
     potential_crack_pixels[std::make_pair(current_pixel.x,current_pixel.y)] = image.at<uint8_t>(current_pixel);
     do {
         //neighbours = getNeighbours(pixels,image);
         //neighbours = getNeighbours(pixels_testrun,image);
-        neighbours = getNeighbours(new_potential_crack_pixels,image, pixels_testrun);
+        neighbours = getNeighbours(new_potential_crack_pixels,image, set_of_all_added_pixels);
         new_potential_crack_pixels.clear();
 
         old_size = potential_crack_pixels.size();
@@ -564,7 +565,7 @@ void filterPixelWithPercolation(const cv::Mat& image, const cv::Point2i& current
                 std::pair<int,int> temp_coords;
                 temp_coords.first = neighbours[i].x;
                 temp_coords.second = neighbours[i].y;
-                all_classified_pixels.insert(std::make_pair(neighbours[i].x, neighbours[i].y));
+                //all_classified_pixels.insert(std::make_pair(neighbours[i].x, neighbours[i].y));
 
                 potential_crack_pixels[temp_coords] = image.at<uint8_t>(neighbours[i]);
                 new_potential_crack_pixels.insert(temp_coords);
@@ -573,13 +574,13 @@ void filterPixelWithPercolation(const cv::Mat& image, const cv::Point2i& current
 
         pixels.clear();
 
-        auto it = potential_crack_pixels.begin();
+        auto it = potential_crack_pixels.begin(); // 
         //std::advance(it, old_size - 1);
         for(; it != potential_crack_pixels.end(); ++it)
         {
             const std::pair<int,int> temp_coords = it->first;
             //pixels.push_back(cv::Point2i(temp_coords.first,temp_coords.second));
-            pixels_testrun.insert(temp_coords);
+            set_of_all_added_pixels.insert(temp_coords);
         }
 
         neighbours.clear();
@@ -596,7 +597,7 @@ void filterPixelWithPercolation(const cv::Mat& image, const cv::Point2i& current
     }while(potential_crack_pixels.size() != old_size);
 
     int minx=INT_MAX, miny=INT_MAX, maxx=0, maxy=0;
-    for (auto it = pixels_testrun.begin(); it != pixels_testrun.end(); ++it)
+    for (auto it = set_of_all_added_pixels.begin(); it != set_of_all_added_pixels.end(); ++it)
     {
             minx=std::min(it->first,minx);
             miny=std::min(it->second,minx);
@@ -613,7 +614,7 @@ void filterPixelWithPercolation(const cv::Mat& image, const cv::Point2i& current
     float fc = calculateRoundnessFC(potential_crack_pixels.size() ,radius_longest_side);
     std::vector<cv::Point2i> result_pixels;
 
-    for(auto it = pixels_testrun.begin(); it != pixels_testrun.end(); ++it)
+    for(auto it = set_of_all_added_pixels.begin(); it != set_of_all_added_pixels.end(); ++it)
     {
         const std::pair<int,int> convert_coords = *it;
         result_pixels.push_back(cv::Point2i(convert_coords.first,convert_coords.second));
@@ -624,22 +625,28 @@ void filterPixelWithPercolation(const cv::Mat& image, const cv::Point2i& current
     //Background Check. If background save all pixels as background pixels
     if (fc > fc_max || radius < radius_max)
     {
-        background_pixels.insert(potential_crack_pixels.begin(),potential_crack_pixels.end());
-        /*
-        for(auto it = potential_crack_pixels.begin(); it != potential_crack_pixels.end(); ++it)
-        {
+        //background_pixels.insert(potential_crack_pixels.begin(),potential_crack_pixels.end());
 
-            const std::pair<int,int> convert_coords = it->first;
-            float value = it->second;
-            background_pixels[convert_coords] = value;
+        for(auto it = set_of_all_added_pixels.begin(); it != set_of_all_added_pixels.end(); ++it)
+        {
+            const std::pair<int,int> convert_coords = *it;
+            background_pixels[convert_coords] = image.at<uint8_t>(convert_coords.second,convert_coords.first);
         }
-        */
+        all_classified_pixels.insert(set_of_all_added_pixels.begin(),set_of_all_added_pixels.end());
+
 
     }
     //Background Check failed. Save all pixels as crack pixels
     else
     {
-        crack_pixels.insert(potential_crack_pixels.begin(),potential_crack_pixels.end());
+        //crack_pixels.insert(potential_crack_pixels.begin(),potential_crack_pixels.end());
+        for(auto it = set_of_all_added_pixels.begin(); it != set_of_all_added_pixels.end(); ++it)
+        {
+            const std::pair<int,int> convert_coords = *it;
+            crack_pixels[convert_coords] = image.at<uint8_t>(convert_coords.second,convert_coords.first);
+        }
+        all_classified_pixels.insert(set_of_all_added_pixels.begin(),set_of_all_added_pixels.end());
+
     }
 
     /*
@@ -693,7 +700,7 @@ std::pair<std::map<std::pair<int,int>, float>,  std::map<std::pair<int,int>, flo
 
             if (all_classified_points.find(current_pixel_as_pair) != all_classified_points.end())
             {
-                //std::cout << x << " " << y << " is in set. Skipped " << std::endl;
+                //std::cout << x << " " << y << " is in set. Skipped. # Unique points " << all_classified_points.size() << std::endl;
                 continue;
             }
             else if (crack_pixels.find( current_pixel_as_pair) != crack_pixels.end())
