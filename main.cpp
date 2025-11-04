@@ -64,13 +64,13 @@ int calculateThreshold(const  cv::Mat& image, const  std::vector<cv::Point2i>& p
     return result;
 }*/
 
-float calculateRoundnessFC(const int size, const float N)
+inline float calculateRoundnessFC(const int size, const float N)
 {
     const float result = (4*size) / (std::numbers::pi * N*N);
     return result;
 }
 
-bool isInWindow(cv::Point current_point, cv::Point2i center, int N)
+inline bool isInWindow(cv::Point current_point, cv::Point2i center, int N)
 {
 
     int left_boundary = center.x - N/2;
@@ -86,7 +86,7 @@ bool isInWindow(cv::Point current_point, cv::Point2i center, int N)
     return left_test && right_test && top_test && bottom_test;
 }
 
-bool isValidPosition(const cv::Mat& image, const  int x, const  int y)
+inline bool isValidPosition(const cv::Mat& image, const  int x, const  int y)
 {
     const int max_y = image.rows;
     const int max_x = image.cols;
@@ -94,7 +94,7 @@ bool isValidPosition(const cv::Mat& image, const  int x, const  int y)
     return x >= 0 && y >= 0 && x < max_x && y < max_y;
 }
 
-bool isValidPosition(const cv::Mat& image, const cv::Point2i point)
+inline bool isValidPosition(const cv::Mat& image, const cv::Point2i point)
 {
     const int max_y = image.rows;
     const int max_x = image.cols;
@@ -102,31 +102,28 @@ bool isValidPosition(const cv::Mat& image, const cv::Point2i point)
     return point.x >= 0 && point.y >= 0 && point.x < max_x && point.y < max_y;
 }
 
-bool isInVector(const cv::Point2i point, const std::vector<cv::Point2i>& pixels)
+inline bool isValidPosition(const cv::Mat& image, const std::pair<int,int> point)
 {
-    /*
-    for (int i = 0; i < pixels.size(); i++) {
-        if (point == pixels[i]) {
-            return true;
-        }
-    }
-    return false;*/
+    const int max_y = image.rows;
+    const int max_x = image.cols;
 
+    return point.first >= 0 && point.second >= 0 && point.first < max_x && point.second < max_y;
+}
+
+inline bool isInVector(const cv::Point2i point, const std::vector<cv::Point2i>& pixels)
+{
     return std::find(pixels.begin(), pixels.end(), point) != pixels.end();
 }
 
-bool isInSet(const cv::Point2i point, const std::set<std::pair<int,int> >& pixels)
+inline bool isInSet(const cv::Point2i point, const std::set<std::pair<int,int> >& pixels)
 {
-    /*
-    for (int i = 0; i < pixels.size(); i++) {
-        if (point == pixels[i]) {
-            return true;
-        }
-    }
-    return false;*/
     const std::pair<int,int> point_pair(point.x,point.y);
-
     return pixels.contains(point_pair);
+}
+
+inline bool isInSet(const std::pair<int,int> point, const std::set<std::pair<int,int> >& pixels)
+{
+    return pixels.contains(point);
     //return std::find(pixels.begin(), pixels.end(), point_pair) != pixels.end();
 }
 
@@ -215,124 +212,126 @@ std::vector<cv::Point2i> getNeighbours(const std::vector<cv::Point2i>& pixels, c
     return visitedPixels;
 }
 
-std::vector<cv::Point2i> getNeighbours(const std::set<std::pair<int,int> >& pixels, const cv::Mat& image, const std::set<std::pair<int,int> >& visitedPixelsPastRuns)
+std::vector<std::pair<int,int> > getNeighbours(const std::set<std::pair<int,int> >& pixels, const cv::Mat& image, const std::set<std::pair<int,int> >& visitedPixelsPastRuns)
 {
-    std::vector<cv::Point2i> visitedPixels;
+    std::vector<std::pair<int,int> > visitedPixels;
+
 
     for (auto i = pixels.begin(); i != pixels.end(); i++)
     {
-        cv::Point2i currentPoint(i->first,i->second);
+        const std::pair<int,int> currentPoint = *i;
 
         //top left
-        cv::Point2i new_pixel;
-        new_pixel.x = currentPoint.x-1;
-        new_pixel.y = currentPoint.y-1;
+        std::pair<int,int> new_pixel;
+        new_pixel.first = currentPoint.first-1;
+        new_pixel.second = currentPoint.second-1;
 
         if (isInSet(new_pixel,visitedPixelsPastRuns))
         {
            //do nothing
         }
 
-        else if (!isInVector(new_pixel,visitedPixels) && !isInSet(new_pixel,pixels) && isValidPosition(image,new_pixel))
+        //else if (!isInVector(new_pixel,visitedPixels) && !isInSet(new_pixel,pixels) && isValidPosition(image,new_pixel))
+        else if (!(std::ranges::find(visitedPixels,new_pixel) != visitedPixels.end()) && !isInSet(new_pixel,pixels) && isValidPosition(image,new_pixel))
         {
             visitedPixels.push_back(new_pixel);
         }
 
         //top middle
-        new_pixel.x = currentPoint.x;
-        new_pixel.y = currentPoint.y-1;
+        new_pixel.first = currentPoint.first;
+        new_pixel.second = currentPoint.second-1;
 
         if (isInSet(new_pixel,visitedPixelsPastRuns))
         {
             //do nothing
         }
-        else if (!isInVector(new_pixel,visitedPixels) && !isInSet(new_pixel,pixels) && isValidPosition(image,new_pixel))
+        else if (!(std::ranges::find(visitedPixels,new_pixel) != visitedPixels.end()) && !isInSet(new_pixel,pixels) && isValidPosition(image,new_pixel))
         {
             visitedPixels.push_back(new_pixel);
         }
 
         //top right
-        new_pixel.x = currentPoint.x+1;
-        new_pixel.y = currentPoint.y-1;
+        new_pixel.first = currentPoint.first+1;
+        new_pixel.second = currentPoint.second-1;
 
         if (isInSet(new_pixel,visitedPixelsPastRuns))
         {
             //do nothing
         }
-        else if (!isInVector(new_pixel,visitedPixels) && !isInSet(new_pixel,pixels) && isValidPosition(image,new_pixel))
+        else if (!(std::ranges::find(visitedPixels,new_pixel) != visitedPixels.end()) && !isInSet(new_pixel,pixels) && isValidPosition(image,new_pixel))
         {
             visitedPixels.push_back(new_pixel);
         }
 
 
         //left
-        new_pixel.x = currentPoint.x-1;
-        new_pixel.y = currentPoint.y;
+        new_pixel.first = currentPoint.first-1;
+        new_pixel.second = currentPoint.second;
         if (isInSet(new_pixel,visitedPixelsPastRuns))
         {
             //do nothing
         }
-        else if (!isInVector(new_pixel,visitedPixels) && !isInSet(new_pixel,pixels) && isValidPosition(image,new_pixel))
+        else if (!(std::ranges::find(visitedPixels,new_pixel) != visitedPixels.end()) && !isInSet(new_pixel,pixels) && isValidPosition(image,new_pixel))
         {
             visitedPixels.push_back(new_pixel);
         }
 
         //middle
-        new_pixel.x = currentPoint.x;
-        new_pixel.y = currentPoint.y;
+        new_pixel.first = currentPoint.first;
+        new_pixel.second = currentPoint.second;
         if (isInSet(new_pixel,visitedPixelsPastRuns))
         {
             //do nothing
         }
-        else if (!isInVector(new_pixel,visitedPixels) && !isInSet(new_pixel,pixels) && isValidPosition(image,new_pixel))
+        else if (!(std::ranges::find(visitedPixels,new_pixel) != visitedPixels.end()) && !isInSet(new_pixel,pixels) && isValidPosition(image,new_pixel))
         {
             visitedPixels.push_back(new_pixel);
         }
 
         //right
-        new_pixel.x = currentPoint.x+1;
-        new_pixel.y = currentPoint.y;
+        new_pixel.first = currentPoint.first+1;
+        new_pixel.second = currentPoint.second;
         if (isInSet(new_pixel,visitedPixelsPastRuns))
         {
             //do nothing
         }
-        else if (!isInVector(new_pixel,visitedPixels) && !isInSet(new_pixel,pixels) && isValidPosition(image,new_pixel))
+        else if (!(std::ranges::find(visitedPixels,new_pixel) != visitedPixels.end()) && !isInSet(new_pixel,pixels) && isValidPosition(image,new_pixel))
         {
             visitedPixels.push_back(new_pixel);
         }
 
         //bottom left
-        new_pixel.x = currentPoint.x-1;
-        new_pixel.y = currentPoint.y+1;
+        new_pixel.first = currentPoint.first-1;
+        new_pixel.second = currentPoint.second+1;
         if (isInSet(new_pixel,visitedPixelsPastRuns))
         {
             //do nothing
         }
-        else if (!isInVector(new_pixel,visitedPixels) && !isInSet(new_pixel,pixels) && isValidPosition(image,new_pixel))
+        else if (!(std::ranges::find(visitedPixels,new_pixel) != visitedPixels.end()) && !isInSet(new_pixel,pixels) && isValidPosition(image,new_pixel))
         {
             visitedPixels.push_back(new_pixel);
         }
 
         //bottom middle
-        new_pixel.x = currentPoint.x;
-        new_pixel.y = currentPoint.y+1;
+        new_pixel.first = currentPoint.first;
+        new_pixel.second = currentPoint.second+1;
         if (isInSet(new_pixel,visitedPixelsPastRuns))
         {
             //do nothing
         }
-        else if (!isInVector(new_pixel,visitedPixels) && !isInSet(new_pixel,pixels) && isValidPosition(image,new_pixel))
+        else if (!(std::ranges::find(visitedPixels,new_pixel) != visitedPixels.end()) && !isInSet(new_pixel,pixels) && isValidPosition(image,new_pixel))
         {
             visitedPixels.push_back(new_pixel);
         }
 
         //bottom middle
-        new_pixel.x = currentPoint.x+1;
-        new_pixel.y = currentPoint.y+1;
+        new_pixel.first = currentPoint.first+1;
+        new_pixel.second = currentPoint.second+1;
         if (isInSet(new_pixel,visitedPixelsPastRuns))
         {
             //do nothing
         }
-        else if (!isInVector(new_pixel,visitedPixels) && !isInSet(new_pixel,pixels) && isValidPosition(image,new_pixel))
+        else if (!(std::ranges::find(visitedPixels,new_pixel) != visitedPixels.end()) && !isInSet(new_pixel,pixels) && isValidPosition(image,new_pixel))
         {
             visitedPixels.push_back(new_pixel);
         }
@@ -537,13 +536,13 @@ void filterPixelWithPercolation(const cv::Mat& image, const cv::Point2i& current
     const uint8_t color_limit = (uint8_t) (fc_max * 255); //set the threshold
 
 
-    std::vector<cv::Point2i> neighbours; //the pixels next to the pixels in the pixels vector
+    std::vector<std::pair<int,int> > neighbours; //the pixels next to the pixels in the pixels vector
     std::map<std::pair<int,int>, float> potential_crack_pixels; //potential_crack_pixels are the pixels which might be part of the crack. check them and write them in crack or background: potential_crack_pixels
     std::set<std::pair<int,int> > new_potential_crack_pixels; //potential_crack_pixels are the pixels which might be part of the crack. check them and write them in crack or background: potential_crack_pixels
 
 
     int old_size = 0;
-    const int limit = 20;
+    const int limit = 40;
     int counter = 0;
 
     std::set<std::pair<int,int> > set_of_all_added_pixels; //potential_crack_pixels are the pixels which might be part of the crack. check them and write them in crack or background: potential_crack_pixels
@@ -560,15 +559,13 @@ void filterPixelWithPercolation(const cv::Mat& image, const cv::Point2i& current
         old_size = new_potential_crack_pixels.size();
         for (int i = 0; i < neighbours.size(); i++)
         {
-            if ( image.at<uint8_t>(neighbours[i])  < color_limit)
+            const std::pair<int,int> current_point = neighbours[i];
+            if ( image.at<uint8_t>(current_point.second,current_point.first)  < color_limit)
             {
-                std::pair<int,int> temp_coords;
-                temp_coords.first = neighbours[i].x;
-                temp_coords.second = neighbours[i].y;
                 //all_classified_pixels.insert(std::make_pair(neighbours[i].x, neighbours[i].y));
 
                 //potential_crack_pixels[temp_coords] = image.at<uint8_t>(neighbours[i]);
-                new_potential_crack_pixels.insert(temp_coords);
+                new_potential_crack_pixels.insert(current_point);
             }
         }
 
@@ -764,12 +761,13 @@ void unittest_isinWindow()
 void unittest_filter()
 {
     std::string image_path = "../results/";
+    //std::string image_name = "crack_small_128_result_image_08.png";
     std::string image_name = "crack_small_128_result_image_08.png";
 
     int dot_position = image_name.find_first_of(".");
 
     const float fc_max = 0.25f;
-    const float radius_max = 15.0f;
+    const float radius_max = 20.0f;
     const int M = 41;
 
     std::string image_name_without_extension = image_name;
