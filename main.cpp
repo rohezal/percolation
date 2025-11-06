@@ -135,78 +135,18 @@ std::vector<cv::Point2i> getNeighbours(const std::vector<cv::Point2i>& pixels, c
     {
         cv::Point2i currentPoint = pixels[i];
 
-        //top left
-        cv::Point2i new_pixel;
-        new_pixel.x = currentPoint.x-1;
-        new_pixel.y = currentPoint.y-1;
-        if (!isInVector(new_pixel,visitedPixels) && !isInVector(new_pixel,pixels) && isValidPosition(image,new_pixel))
+        for (int offset_x = -1; offset_x < 2; ++offset_x)
         {
-            visitedPixels.push_back(new_pixel);
-        }
-
-        //top middle
-        new_pixel.x = currentPoint.x;
-        new_pixel.y = currentPoint.y-1;
-        if (!isInVector(new_pixel,visitedPixels) && !isInVector(new_pixel,pixels) && isValidPosition(image,new_pixel))
-        {
-            visitedPixels.push_back(new_pixel);
-        }
-
-        //top right
-        new_pixel.x = currentPoint.x+1;
-        new_pixel.y = currentPoint.y-1;
-        if (!isInVector(new_pixel,visitedPixels) && !isInVector(new_pixel,pixels) && isValidPosition(image,new_pixel))
-        {
-            visitedPixels.push_back(new_pixel);
-        }
-
-
-        //left
-        new_pixel.x = currentPoint.x-1;
-        new_pixel.y = currentPoint.y;
-        if (!isInVector(new_pixel,visitedPixels) && !isInVector(new_pixel,pixels) && isValidPosition(image,new_pixel))
-        {
-            visitedPixels.push_back(new_pixel);
-        }
-
-        //middle
-        new_pixel.x = currentPoint.x;
-        new_pixel.y = currentPoint.y;
-        if (!isInVector(new_pixel,visitedPixels) && !isInVector(new_pixel,pixels) && isValidPosition(image,new_pixel))
-        {
-            visitedPixels.push_back(new_pixel);
-        }
-
-        //right
-        new_pixel.x = currentPoint.x+1;
-        new_pixel.y = currentPoint.y;
-        if (!isInVector(new_pixel,visitedPixels) && !isInVector(new_pixel,pixels) && isValidPosition(image,new_pixel))
-        {
-            visitedPixels.push_back(new_pixel);
-        }
-
-        //bottom left
-        new_pixel.x = currentPoint.x-1;
-        new_pixel.y = currentPoint.y+1;
-        if (!isInVector(new_pixel,visitedPixels) && !isInVector(new_pixel,pixels) && isValidPosition(image,new_pixel))
-        {
-            visitedPixels.push_back(new_pixel);
-        }
-
-        //bottom middle
-        new_pixel.x = currentPoint.x;
-        new_pixel.y = currentPoint.y+1;
-        if (!isInVector(new_pixel,visitedPixels) && !isInVector(new_pixel,pixels) && isValidPosition(image,new_pixel))
-        {
-            visitedPixels.push_back(new_pixel);
-        }
-
-        //bottom middle
-        new_pixel.x = currentPoint.x+1;
-        new_pixel.y = currentPoint.y+1;
-        if (!isInVector(new_pixel,visitedPixels) && !isInVector(new_pixel,pixels) && isValidPosition(image,new_pixel))
-        {
-            visitedPixels.push_back(new_pixel);
+            for (int offset_y = -1; offset_y < 2; ++offset_y)
+            {
+                cv::Point2i new_pixel;
+                new_pixel.x = currentPoint.x + offset_x;
+                new_pixel.y = currentPoint.y + offset_y;
+                if (!isInVector(new_pixel,visitedPixels) && !isInVector(new_pixel,pixels) && isValidPosition(image,new_pixel))
+                {
+                    visitedPixels.push_back(new_pixel);
+                }
+            }
         }
     }
     return visitedPixels;
@@ -221,119 +161,18 @@ std::set<std::pair<int,int> > getNeighbours(const std::set<std::pair<int,int> >&
     {
         const std::pair<int,int> currentPoint = *i;
 
-        //top left
-        std::pair<int,int> new_pixel;
-        new_pixel.first = currentPoint.first-1;
-        new_pixel.second = currentPoint.second-1;
-
-        if (isInSet(new_pixel,visitedPixelsPastRuns))
+        for (int offset_x = -1; offset_x < 2; ++offset_x)
         {
-           //do nothing
-        }
-
-        //else if (!isInVector(new_pixel,visitedPixels) && !isInSet(new_pixel,pixels) && isValidPosition(image,new_pixel))
-        else if (!(visitedPixels.contains(new_pixel) ) && !pixels.contains(new_pixel) && isValidPosition(image,new_pixel))
-        {
-            visitedPixels.insert(new_pixel);
-        }
-
-        //top middle
-        new_pixel.first = currentPoint.first;
-        new_pixel.second = currentPoint.second-1;
-
-        if (isInSet(new_pixel,visitedPixelsPastRuns))
-        {
-            //do nothing
-        }
-        else if (!(visitedPixels.contains(new_pixel) ) && !pixels.contains(new_pixel) && isValidPosition(image,new_pixel))
-        {
-            visitedPixels.insert(new_pixel);
-        }
-
-        //top right
-        new_pixel.first = currentPoint.first+1;
-        new_pixel.second = currentPoint.second-1;
-
-        if (isInSet(new_pixel,visitedPixelsPastRuns))
-        {
-            //do nothing
-        }
-        else if (!(visitedPixels.contains(new_pixel) ) && !pixels.contains(new_pixel) && isValidPosition(image,new_pixel))
-        {
-            visitedPixels.insert(new_pixel);
-        }
-
-
-        //left
-        new_pixel.first = currentPoint.first-1;
-        new_pixel.second = currentPoint.second;
-        if (isInSet(new_pixel,visitedPixelsPastRuns))
-        {
-            //do nothing
-        }
-        else if (!(visitedPixels.contains(new_pixel) ) && !pixels.contains(new_pixel) && isValidPosition(image,new_pixel))
-        {
-            visitedPixels.insert(new_pixel);
-        }
-
-        //middle
-        new_pixel.first = currentPoint.first;
-        new_pixel.second = currentPoint.second;
-        if (isInSet(new_pixel,visitedPixelsPastRuns))
-        {
-            //do nothing
-        }
-        else if (!(visitedPixels.contains(new_pixel) ) && !pixels.contains(new_pixel) && isValidPosition(image,new_pixel))
-        {
-            visitedPixels.insert(new_pixel);
-        }
-
-        //right
-        new_pixel.first = currentPoint.first+1;
-        new_pixel.second = currentPoint.second;
-        if (isInSet(new_pixel,visitedPixelsPastRuns))
-        {
-            //do nothing
-        }
-        else if (!(visitedPixels.contains(new_pixel) ) && !pixels.contains(new_pixel) && isValidPosition(image,new_pixel))
-        {
-            visitedPixels.insert(new_pixel);
-        }
-
-        //bottom left
-        new_pixel.first = currentPoint.first-1;
-        new_pixel.second = currentPoint.second+1;
-        if (isInSet(new_pixel,visitedPixelsPastRuns))
-        {
-            //do nothing
-        }
-        else if (!(visitedPixels.contains(new_pixel) ) && !pixels.contains(new_pixel) && isValidPosition(image,new_pixel))
-        {
-            visitedPixels.insert(new_pixel);
-        }
-
-        //bottom middle
-        new_pixel.first = currentPoint.first;
-        new_pixel.second = currentPoint.second+1;
-        if (isInSet(new_pixel,visitedPixelsPastRuns))
-        {
-            //do nothing
-        }
-        else if (!(visitedPixels.contains(new_pixel) ) && !pixels.contains(new_pixel) && isValidPosition(image,new_pixel))
-        {
-            visitedPixels.insert(new_pixel);
-        }
-
-        //bottom middle
-        new_pixel.first = currentPoint.first+1;
-        new_pixel.second = currentPoint.second+1;
-        if (isInSet(new_pixel,visitedPixelsPastRuns))
-        {
-            //do nothing
-        }
-        else if (!(visitedPixels.contains(new_pixel) ) && !pixels.contains(new_pixel) && isValidPosition(image,new_pixel))
-        {
-            visitedPixels.insert(new_pixel);
+            for (int offset_y = -1; offset_y < 2; ++offset_y)
+            {
+                std::pair<int,int> new_pixel;
+                new_pixel.first = currentPoint.first + offset_x;
+                new_pixel.second = currentPoint.second + offset_y;
+                if (!(visitedPixels.contains(new_pixel) ) && !pixels.contains(new_pixel) && isValidPosition(image,new_pixel) && !isInSet(new_pixel,visitedPixelsPastRuns))
+                {
+                    visitedPixels.insert(new_pixel);
+                }
+            }
         }
     }
 
