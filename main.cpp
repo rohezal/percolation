@@ -70,18 +70,18 @@ inline float calculateRoundnessFC(const int size, const float N)
     return result;
 }
 
-inline bool isInWindow(cv::Point current_point, cv::Point2i center, int N)
+inline bool isInWindow(std::pair<int, int> current_point, std::pair<int, int> center, int N)
 {
 
-    int left_boundary = center.x - N/2;
-    int right_boundary = center.x + N/2;
-    int top_boundary = center.y - N/2;
-    int bottom_boundary = center.y + N/2;
+    int left_boundary = center.first - N/2;
+    int right_boundary = center.first + N/2;
+    int top_boundary = center.second - N/2;
+    int bottom_boundary = center.second + N/2;
 
-    bool left_test = current_point.x >= left_boundary;
-    bool right_test = current_point.x < right_boundary;
-    bool top_test = current_point.y >= top_boundary;
-    bool bottom_test = current_point.y < bottom_boundary;
+    bool left_test = current_point.first >= left_boundary;
+    bool right_test = current_point.first < right_boundary;
+    bool top_test = current_point.second >= top_boundary;
+    bool bottom_test = current_point.second < bottom_boundary;
 
     return left_test && right_test && top_test && bottom_test;
 }
@@ -181,12 +181,12 @@ std::set<std::pair<int,int> > getNeighbours(const std::set<std::pair<int,int> >&
     return visitedPixels;
 }
 
-std::pair<std::vector<cv::Point2i>, float> step1to4(const cv::Mat& image, float w, int N, int M, cv::Point2i position) {
-    std::vector<cv::Point2i> pixels;
-    float threshold = image.at<uint8_t>(position);
+std::pair<std::set<std::pair<int, int>>, float> step1to4(const cv::Mat& image, float w, int N, int M, std::pair<int, int> position) {
+    std::set<std::pair<int, int>> pixels;
+    float threshold = image.at<uint8_t>(position.second, position.first);
 
     //for starting take the starting pixel and add it to visited pixels aka Dp
-    pixels.push_back(position);
+    pixels.insert(position);
 
     bool window_hit = false;
     int iteration = 0;
@@ -197,19 +197,20 @@ std::pair<std::vector<cv::Point2i>, float> step1to4(const cv::Mat& image, float 
         //std::cout << iteration++ << std::endl;
         uint8_t maximum = 0;
         int foundThresholdPassingNeighbours = 0;
-        std::vector<cv::Point2i> neighbours  = getNeighbours(pixels, image);
+        std::set<std::pair<int, int>> visited_pixels_past_runs;
+        std::set<std::pair<int, int>> neighbours  = getNeighbours(pixels, image, visited_pixels_past_runs);
 
 
-        for (int i = 0; i < neighbours.size(); i++)
+        for (auto i = neighbours.begin(); i != neighbours.end(); ++i)
         {
-            const uint8_t color = image.at<uint8_t>(neighbours[i]);
+            const uint8_t color = image.at<uint8_t>(i->second, i->first);
             if (color < threshold)
             {
                 foundThresholdPassingNeighbours++;
 
-                pixels.push_back(neighbours[i]);
+                pixels.insert(*i);
                 maximum = std::max(maximum,color);
-                if (!isInWindow(neighbours[i],position,N))
+                if (!isInWindow(*i,position,N))
                 {
                     window_hit  = true;
                     //std::cout << "Window Hit at #pixels: " << pixels.size() << std::endl;
@@ -221,18 +222,18 @@ std::pair<std::vector<cv::Point2i>, float> step1to4(const cv::Mat& image, float 
         if (foundThresholdPassingNeighbours == 0)
         {
             uint8_t minimum = 255;
-            int index = 0;
-            for (int i = 0; i < neighbours.size(); i++)
+            auto it = neighbours.begin();
+            for (auto i = neighbours.begin(); i != neighbours.end(); ++i)
             {
-                const uint8_t color = std::min(minimum,image.at<uint8_t>(neighbours[i]));
+                const uint8_t color = std::min(minimum,image.at<uint8_t>(i->second, i->first));
                 if (minimum > color)
                 {
                     minimum = color;
-                    index = i;
+                    it = i;
                 }
             }
-            maximum = image.at<uint8_t>(neighbours[index]);
-            pixels.push_back(neighbours[index]);
+            maximum = image.at<uint8_t>(it->second, it->first);
+            pixels.insert(*it);
 
 
         }
@@ -247,7 +248,7 @@ std::pair<std::vector<cv::Point2i>, float> step1to4(const cv::Mat& image, float 
     return std::make_pair(pixels,threshold);
 }
 
-std::vector<cv::Point2i> step5to8(const cv::Mat& image, std::vector<cv::Point2i>& pixels, float threshold, float w, int N, int M, cv::Point2i centerOfWindow)
+std::set<std::pair<int, int>> step5to8(const cv::Mat& image, std::set<std::pair<int, int>>& pixels, float threshold, float w, int N, int M, std::pair<int, int> centerOfWindow)
 {
     //for starting take the starting pixel and add it to visited pixels aka Dp
 
@@ -258,17 +259,18 @@ std::vector<cv::Point2i> step5to8(const cv::Mat& image, std::vector<cv::Point2i>
         window_hit = false;
         uint8_t maximum = 0;
         int foundThresholdPassingNeighbours = 0;
-        std::vector<cv::Point2i> neighbours  = getNeighbours(pixels, image);
+        std::set<std::pair<int, int>> visited_pixels_past_runs;
+        std::set<std::pair<int, int>> neighbours  = getNeighbours(pixels, image, visited_pixels_past_runs);
 
-        for (int i = 0; i < neighbours.size(); i++)
+        for (auto i = neighbours.begin(); i != neighbours.end(); ++i)
         {
-            const uint8_t color = image.at<uint8_t>(neighbours[i]);
+            const uint8_t color = image.at<uint8_t>(i->second, i->first);
             if (color < threshold)
             {
                 foundThresholdPassingNeighbours++;
-                pixels.push_back(neighbours[i]);
+                pixels.insert(*i);
                 maximum = std::max(maximum,color);
-                if (!isInWindow(neighbours[i],centerOfWindow,N))
+                if (!isInWindow(*i,centerOfWindow,N))
                 {
                     N = N+2;
                     if (N > M)
@@ -301,11 +303,11 @@ bool isValidPosition(const cv::Mat& image, int M, int x, int y)
     return (x-M/2 > 0 && x+M/2 < image.cols) && (y-M/2 > 0 && y+M/2 < image.rows);
 }
 
-float percolatePixel(const cv::Mat& image, float w, int N, int M, cv::Point2i current_pixel, int skip=-1 )
+float percolatePixel(const cv::Mat& image, float w, int N, int M, std::pair<int, int> current_pixel, int skip=-1 )
 {
     //std::cout << "Starting with pixel " << current_pixel.x << " " << current_pixel.y << std::endl;
-    std::pair<std::vector<cv::Point2i>, float> pixels_threshold = step1to4(image, w, N, M,current_pixel);
-    std::vector<cv::Point2i> pixels = pixels_threshold.first;
+    std::pair<std::set<std::pair<int, int>>, float> pixels_threshold = step1to4(image, w, N, M,current_pixel);
+    std::set<std::pair<int, int>> pixels = pixels_threshold.first;
     float threshold = pixels_threshold.second;
 
     const float roundness_skip = calculateRoundnessFC(pixels.size(),N);
@@ -315,9 +317,10 @@ float percolatePixel(const cv::Mat& image, float w, int N, int M, cv::Point2i cu
     {
         int avg_color_sum = 0;
         uint8_t min_color = 255;
-        for (int i = 0; i < pixels.size(); i++) {
-            avg_color_sum += image.at<uint8_t>(pixels[i]);
-            min_color = std::min(min_color,image.at<uint8_t>(pixels[i]));
+        for (auto i = pixels.begin(); i != pixels.end(); ++i)
+        {
+            avg_color_sum += image.at<uint8_t>(i->second, i->first);
+            min_color = std::min(min_color,image.at<uint8_t>(i->second, i->first));
         }
 
         float avg_color = ((float)avg_color_sum)/pixels.size();
@@ -331,7 +334,7 @@ float percolatePixel(const cv::Mat& image, float w, int N, int M, cv::Point2i cu
 
 
     //std::cout << "\t Step1to4 done: " << pixels.size() << std::endl;
-    std::vector<cv::Point2i> percolated_pixels = step5to8(image,pixels,threshold,w,N+2,M,current_pixel);
+    std::set<std::pair<int, int>> percolated_pixels = step5to8(image,pixels,threshold,w,N+2,M,current_pixel);
     //std::cout << "\t Step5to8 done: " << percolated_pixels.size() << std::endl;
     const float roundness = calculateRoundnessFC(percolated_pixels.size(),M);
 
@@ -364,7 +367,7 @@ cv::Mat percolation(const cv::Mat& image, float w, int N, int M, int skip_thresh
             }
             if (isValidPosition(image,N,M,x,y))
             {
-                resultImage.at<float>(y,x) = percolatePixel(image, w, N, M, cv::Point2i(x,y),skip_threshold);
+                resultImage.at<float>(y,x) = percolatePixel(image, w, N, M, std::make_pair(x, y),skip_threshold);
             }
         }
     }
@@ -547,11 +550,11 @@ void unittest_isInVector()
 
 void unittest_isinWindow()
 {
-    cv::Point2i testpoint = cv::Point2i(14,14) ;
-    cv::Point2i center = cv::Point2i(15,15) ;
+    std::pair<int, int> testpoint = std::make_pair(14,14) ;
+    std::pair<int, int> center = std::make_pair(15,15) ;
     int N = 10;
     std::cout << "isInWindow 14,14:  " << isInWindow(testpoint,center,N) << std::endl;
-    testpoint = cv::Point2i(2,2) ;
+    testpoint = std::make_pair(2,2) ;
     std::cout << "isInWindow 2,2:  " << isInWindow(testpoint,center,N) << std::endl;
 
 }
@@ -626,14 +629,14 @@ int main()
 
     unittest_isInVector();
     unittest_isinWindow();
-    unittest_filter();
-    exit(0);
+//    unittest_filter();
+//    exit(0);
 
 
     //
 
     std::string image_path = "../data/";
-    std::string image_name = "crack_region.png";
+    std::string image_name = "crack_small.png";
 
     int dot_position = image_name.find_first_of(".");
 
