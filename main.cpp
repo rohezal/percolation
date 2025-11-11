@@ -181,6 +181,93 @@ std::set<std::pair<int,int> > getNeighbours(const std::set<std::pair<int,int> >&
     return visitedPixels;
 }
 
+
+std::pair<std::set<std::pair<int, int>>, float> step1to4SpeedUpQ(const cv::Mat& image, float w, int N, int M, std::pair<int, int> position, std::set<std::pair<int,int> > backgroundPixels, std::set< std::pair<int,int> > crackPixels, const int background_constant)
+{
+    std::set<std::pair<int, int>> pixels;
+    float threshold = image.at<uint8_t>(position.second, position.first);
+
+    const uint8_t center_color = image.at<uint8_t>(position.second, position.first);
+
+    pixels.insert(position);
+
+    bool window_hit = false;
+    int iteration = 0;
+
+    while (!window_hit)
+    {
+
+        //std::cout << iteration++ << std::endl;
+        uint8_t maximum = 0;
+        int foundThresholdPassingNeighbours = 0;
+        std::set<std::pair<int, int>> visited_pixels_past_runs;
+        std::set<std::pair<int, int>> neighbours  = getNeighbours(pixels, image, visited_pixels_past_runs);
+
+
+        for (auto i = neighbours.begin(); i != neighbours.end(); ++i)
+        {
+            const uint8_t color = image.at<uint8_t>(i->second, i->first);
+            if (color < threshold)
+            {
+                foundThresholdPassingNeighbours++;
+
+                pixels.insert(*i);
+                maximum = std::max(maximum,color);
+                if (!isInWindow(*i,position,N))
+                {
+                    window_hit  = true;
+                    //std::cout << "Window Hit at #pixels: " << pixels.size() << std::endl;
+                }
+
+            }
+        }
+
+        if (foundThresholdPassingNeighbours == 0)
+        {
+            uint8_t minimum = 255;
+            auto it = neighbours.begin();
+            for (auto i = neighbours.begin(); i != neighbours.end(); ++i)
+            {
+                const uint8_t color = std::min(minimum,image.at<uint8_t>(i->second, i->first));
+                if (minimum > color)
+                {
+                    minimum = color;
+                    it = i;
+                }
+            }
+            maximum = image.at<uint8_t>(it->second, it->first);
+            pixels.insert(*it);
+
+
+        }
+
+        for (auto it = pixels.begin(); it != pixels.end(); ++it)
+        {
+            if (backgroundPixels.contains(*it))
+            {
+                const uint8_t color = image.at<uint8_t>(it->second, it->first);
+                const int speedup_threshold = background_constant + color;
+
+                if (center_color > speedup_threshold)
+                {
+                    pixels.clear();
+                    pixels.insert(position);
+                    return std::make_pair(pixels,-1);
+                }
+            }
+        }
+
+
+
+        threshold = std::max((float)maximum, threshold) + w;
+
+        //pixels.insert(pixels.end(), neighbours.begin(), neighbours.end());
+        neighbours.clear();
+    }
+
+    return std::make_pair(pixels,threshold);
+}
+
 std::pair<std::set<std::pair<int, int>>, float> step1to4(const cv::Mat& image, float w, int N, int M, std::pair<int, int> position) {
     std::set<std::pair<int, int>> pixels;
     float threshold = image.at<uint8_t>(position.second, position.first);
@@ -347,7 +434,156 @@ float percolatePixel(const cv::Mat& image, float w, int N, int M, std::pair<int,
     return roundness;
 }
 
+int calculateBackgroundConstant (const cv::Mat& image) //TODO
+{
+    float avg_color_sum = 0;
+    const float scale_factor = 0.2;
+    for (size_t y = 0; y < image.rows; y++)
+    {
+        for (size_t x = 0; x < image.cols; x++)
+        {
+                avg_color_sum += image.at<uint8_t>(y,x);
+        }
+    }
 
+    avg_color_sum /= (image.rows*image.cols);
+
+    const int result = avg_color_sum * scale_factor;
+    //return result;
+    return 20;
+}
+
+std::pair<std::set<std::pair<int,int> >, float> percolatePixelSpeedUpQ(const cv::Mat& image, float w, int N, int M, std::pair<int, int> current_pixel, float ts, std::set<std::pair<int,int> >& crack_pixels, std::set<std::pair<int,int> >& background_pixels, int background_constant)
+{
+
+    std::pair<std::set<std::pair<int, int>>, float> pixels_threshold = step1to4SpeedUpQ(image, w, N, M,current_pixel,crack_pixels,background_pixels, background_constant);
+    std::set<std::pair<int, int>> pixels = pixels_threshold.first;
+    float threshold = pixels_threshold.second;
+
+    /*
+    if (threshold == -1)
+    {
+        return std::make_pair(pixels,255);
+    }
+
+    else
+    {
+        const float local_roundness = calculateRoundnessFC(pixels.size(),N);
+        return std::make_pair(std::set<std::pair<int,int> > {current_pixel},local_roundness);
+    }
+    */
+
+
+    return std::make_pair(std::set<std::pair<int,int> > {current_pixel},image.at<uint8_t>(current_pixel.second,current_pixel.first));
+
+    //std::cout << "\t Step1to4 done: " << pixels.size() << std::endl;
+    std::set<std::pair<int, int>> percolated_pixels = step5to8(image,pixels,threshold,w,N+2,M,current_pixel);
+    //std::cout << "\t Step5to8 done: " << percolated_pixels.size() << std::endl;
+    const float roundness = calculateRoundnessFC(percolated_pixels.size(),M);
+
+    if (roundness < ts)
+    {
+        return std::make_pair(percolated_pixels,roundness);
+    }
+
+
+    /*
+    //use calculateMaximumDistance
+    const std::pair<cv::Point2i, cv::Point2i > maximum_distance_points = getMaximumDistancePoints(percolated_pixels);
+    const float roundness = calculateRoundnessFC(percolated_pixels.size(),std::sqrt(getSquaredDistance(maximum_distance_points.first,maximum_distance_points.second)));
+    */
+    return std::make_pair(std::set<std::pair<int,int> > {current_pixel},roundness);
+}
+
+cv::Mat percolationSpeedUpQ(const cv::Mat& image, float w, int N, int M, float ts_threshold_roundness, int skip_threshold=-1)
+{
+    cv::Mat resultImage(image.rows, image.cols,CV_32F,1.0f); // 1.0 because 1.0 is background in percolation
+    const int background_constant = calculateBackgroundConstant(image);
+
+    std::set<std::pair<int,int> > crack_pixels;
+    std::set<std::pair<int,int> > background_pixels;
+
+    std::set<std::pair<int,int> > all_classified_points;
+
+    for (int y = 0; y < image.rows; y++)
+    {
+        std::cout << "Line: " << y << " of " << image.rows  << std::endl;
+        for (int x = 0; x < image.cols; x++)
+        {
+            const std::pair<int,int> current_pixel_as_pair(x,y);
+
+            if (crack_pixels.find( current_pixel_as_pair) != crack_pixels.end())
+            {
+                //do nothing
+            }
+
+            else
+            {
+                /*
+                if (x % 100 == 0)
+                {
+                    std::cout << "\tLine: " << y << " reached " << x << " of " << image.cols  << std::endl;
+                }
+                */
+                if (isValidPosition(image,M,x,y))
+                {
+                    std::pair<std::set<std::pair<int,int> >, float> found_pixels_pair = percolatePixelSpeedUpQ(image,w,N,M,std::make_pair(x,y),ts_threshold_roundness,crack_pixels,background_pixels,background_constant );
+                    std::set<std::pair<int,int> > found_pixels = found_pixels_pair.first;
+                    const float roundness = found_pixels_pair.second;
+                    if (found_pixels.size() == 1)
+                    {
+                        //
+                        if (roundness < 0)
+                        {
+                            //resultImage.at<uint8_t>(y,x) = 255;
+                            background_pixels.insert(*found_pixels.begin());
+                        }
+                        else
+                        {
+                            const uint8_t color = image.at<uint8_t>(y,x);
+                            if (color < ts_threshold_roundness)
+                            {
+                                crack_pixels.insert(*found_pixels.begin());
+                            }
+                            else
+                            {
+                                background_pixels.insert(*found_pixels.begin());
+                            }
+                            resultImage.at<uint8_t>(y,x) = color;
+                        }
+                    }
+                    //more than one pixel found there are several crack pixels. only a single background pixel can be added at a time
+                    else if (found_pixels.size() > 1)
+                    {
+                        //add all newly found crack pixels to the set of crack pixels
+                        crack_pixels.insert(found_pixels.begin(),found_pixels.end());
+
+                        //set the central pixel value to its fc value
+                        const uint8_t color = image.at<uint8_t>(y,x);
+                        resultImage.at<uint8_t>(y,x) = color;
+
+                        //set all found crack pixels to the fc value found for the center pixel
+                        for (auto it = found_pixels.begin(); it != found_pixels.end(); ++it)
+                        {
+                            const int lx = it->first;
+                            const int ly = it->second;
+                            //resultImage.at<uint8_t>(ly,lx) = color;
+                        }
+                    }
+                    else
+                    {
+                        std::cout << "ERROR: " << "["<<y<<","<<x<<"]" <<" found pixel size is "<< found_pixels.size() << ". This should not happen, the center should always be classified." << std::endl;
+                    }
+                    //resultImage.at<float>(y,x) = percolatePixel(image, w, N, M, std::make_pair(x, y),skip_threshold);
+
+                }
+            }
+        }
+    }
+
+    return resultImage;
+
+}
 
 
 cv::Mat percolation(const cv::Mat& image, float w, int N, int M, int skip_threshold=-1)
@@ -624,7 +860,8 @@ int main()
     int M = 41;
     float Ts_for_FC = 0.6f;
     float w = 1;
-    int skip_threshold = 128;
+    int skip_threshold = -1;
+    float ts_roundness_threshold = 0.6f;
 
 
     unittest_isInVector();
@@ -636,7 +873,7 @@ int main()
     //
 
     std::string image_path = "../data/";
-    std::string image_name = "crack_small.png";
+    std::string image_name = "crack_region.png";
 
     int dot_position = image_name.find_first_of(".");
 
@@ -663,7 +900,8 @@ int main()
     */
     auto start = std::chrono::high_resolution_clock::now();
 
-    cv::Mat percolatedImage = percolation(gray,w,N,M,skip_threshold);
+    cv::Mat percolatedImage = percolationSpeedUpQ(gray,w,N,M,ts_roundness_threshold);
+    //cv::Mat percolatedImage = percolation(gray,w,N,M,skip_threshold);
     auto end = std::chrono::high_resolution_clock::now();
     auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(end - start);
 
