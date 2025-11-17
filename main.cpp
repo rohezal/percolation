@@ -6,6 +6,7 @@
 #include <chrono>
 #include <fstream>
 #include "opencv4/opencv2/opencv.hpp"
+#include <omp.h>
 
 
 unsigned int getSquaredDistance(const cv::Point2i p1, const cv::Point2i p2)
@@ -156,7 +157,7 @@ std::set<std::pair<int,int> > getNeighbours(const std::set<std::pair<int,int> >&
     std::set<std::pair<int,int> > visitedPixels;
 
 
-    for (auto i = pixels.begin(); i != pixels.end(); i++)
+    for (auto i = pixels.begin(); i != pixels.end(); ++i)
     {
         const std::pair<int,int> currentPoint = *i;
 
@@ -167,7 +168,7 @@ std::set<std::pair<int,int> > getNeighbours(const std::set<std::pair<int,int> >&
                 std::pair<int,int> new_pixel;
                 new_pixel.first = currentPoint.first + offset_x;
                 new_pixel.second = currentPoint.second + offset_y;
-                if ( !(offset_x == 0 &&& offset_y == 0) && !pixels.contains(new_pixel) && isValidPosition(image,new_pixel) && !isInSet(new_pixel,visitedPixelsPastRuns))
+                if ( !(offset_x == 0 && offset_y == 0) && !pixels.contains(new_pixel) && isValidPosition(image,new_pixel) && !visitedPixelsPastRuns.contains(new_pixel) ) //!isInSet(new_pixel,visitedPixelsPastRuns))
                 {
                     visitedPixels.insert(new_pixel);
                 }
@@ -240,29 +241,12 @@ std::pair<std::set<std::pair<int, int>>, float> step1to4SpeedUpQ(const cv::Mat& 
 
         }
 
-        for (auto it = pixels.begin(); it != pixels.end(); ++it)
-        {
-            if (backgroundPixels.contains(*it))
-            {
-                const uint8_t color = image.at<uint8_t>(it->second, it->first);
-                const int speedup_threshold = background_constant + color;
-
-                if (center_color > speedup_threshold)
-                {
-                    pixels.clear();
-                    pixels.insert(position);
-                    return std::make_pair(pixels,-1);
-                }
-            }
-        }
-
-
-
         threshold = std::max((float)maximum, threshold) + w;
 
         //pixels.insert(pixels.end(), neighbours.begin(), neighbours.end());
         neighbours.clear();
     }
+
 
     return std::make_pair(pixels,threshold);
 }
@@ -452,26 +436,41 @@ int calculateBackgroundConstant (const cv::Mat& image) //TODO
     return 20;
 }
 
-std::pair<std::set<std::pair<int,int> >, float> percolatePixelSpeedUpQ(const cv::Mat& image, float w, int N, int M, std::pair<int, int> current_pixel, float ts, std::set<std::pair<int,int> >& crack_pixels, std::set<std::pair<int,int> >& background_pixels, int background_constant)
+std::pair<std::set<std::pair<int,int> >, float> percolatePixelSpeedUpQ(const cv::Mat& image, float w, int N, int M, std::pair<int, int> current_pixel, float ts, std::set<std::pair<int,int> >& crack_pixels, std::set<std::pair<int,int> >& background_pixels, int background_constant, float t1_threshold_background)
 {
 
     std::pair<std::set<std::pair<int, int>>, float> pixels_threshold = step1to4SpeedUpQ(image, w, N, M,current_pixel,crack_pixels,background_pixels, background_constant);
     std::set<std::pair<int, int>> pixels = pixels_threshold.first;
     float threshold = pixels_threshold.second;
 
-    if (threshold == -1)
-    {
-        return std::make_pair(pixels,1);
-    }
-
     /*
-    else
-    {
         const float local_roundness = calculateRoundnessFC(pixels.size(),N);
+    //stop after finding out that FC is very round and make everything a background pixel
+    if (local_roundness > t1_threshold_background)
+    {
+        const uint8_t alpha = 5;
+        const cv::Point2i center = cv::Point2i(current_pixel.first, current_pixel.second);
+        const uint8_t color_threshold = image.at<uint8_t>(center) + alpha;
+        background_pixels.insert(current_pixel);
+        for (auto i = pixels.begin(); i != pixels.end(); ++i)
+        {
+            const cv::Point2i dp_pixel = cv::Point2i(i->first, i->second);
+            const uint8_t color_dp_pixel = image.at<uint8_t>(dp_pixel);
+            if (color_dp_pixel > color_threshold)
+            {
+                background_pixels.insert(*i);
+            }
+        }
+
+
         return std::make_pair(pixels,local_roundness);
     }
     */
 
+    const float roundness = calculateRoundnessFC(pixels.size(),N);
+    return std::make_pair(pixels,roundness);
+
+    /*
 
     //std::cout << "\t Step1to4 done: " << pixels.size() << std::endl;
     std::set<std::pair<int, int>> percolated_pixels = step5to8(image,pixels,threshold,w,N+2,M,current_pixel);
@@ -483,13 +482,125 @@ std::pair<std::set<std::pair<int,int> >, float> percolatePixelSpeedUpQ(const cv:
         return std::make_pair(percolated_pixels,roundness);
     }
 
+    */
+
 
     /*
     //use calculateMaximumDistance
     const std::pair<cv::Point2i, cv::Point2i > maximum_distance_points = getMaximumDistancePoints(percolated_pixels);
     const float roundness = calculateRoundnessFC(percolated_pixels.size(),std::sqrt(getSquaredDistance(maximum_distance_points.first,maximum_distance_points.second)));
     */
-    return std::make_pair(std::set<std::pair<int,int> > {current_pixel},roundness);
+    ///return std::make_pair(std::set<std::pair<int,int> > {current_pixel},roundness);
+}
+
+cv::Mat percolationSpeedUpQParallel(const cv::Mat& image, float w, int N, int M, float ts_threshold_roundness, float t1_threshold_background)
+{
+    cv::Mat resultImage(image.rows, image.cols,CV_32F,1.0f); // 1.0 because 1.0 is background in percolation
+    const int background_constant = calculateBackgroundConstant(image);
+    const int numthreads = 16;
+
+
+    std::vector<std::set<std::pair<int,int> >> crack_pixels;
+    crack_pixels.resize(numthreads);
+    std::vector<std::set<std::pair<int,int> >> background_pixels;
+    background_pixels.resize(numthreads);
+
+    std::set<std::pair<int,int> > all_classified_points;
+
+    int lineskips[numthreads] = {0};
+
+    #pragma omp parallel num_threads(numthreads)
+    for (int y = 0; y < image.rows; y++)
+    {
+        int tid = omp_get_thread_num();
+        int worksize_y = image.rows / numthreads;
+        int work_begin_y = worksize_y * tid;
+        int work_end_y = work_begin_y + worksize_y;
+
+        if (y < work_begin_y || y >= work_end_y) {
+            if (tid == numthreads - 1 && y >= work_end_y)
+            {
+                //do nothing
+            }
+            else
+            {
+                continue;
+            }
+        }
+
+        #pragma omp critical
+        if (y == work_begin_y || y == work_end_y-1)
+        {
+            std::cout << "["<< tid << "] / " << work_begin_y  << ". Line: " << y << " of " << image.rows << ". BG: " << (background_pixels[tid].size()) << " Crack: " << crack_pixels[tid].size() <<  " Lineskip previous line: " << lineskips[tid] << std::endl;
+        }
+
+        lineskips[tid] = 0;
+        for (int x = 0; x < image.cols; x++)
+        {
+            const std::pair<int,int> current_pixel_as_pair(x,y);
+
+            if (!background_pixels[tid].contains(current_pixel_as_pair) && !crack_pixels[tid].contains(current_pixel_as_pair) && isValidPosition(image,M,x,y))
+            {
+                /*
+                if (x % 100 == 0)
+                {
+                    std::cout << "\tLine: " << y << " reached " << x << " of " << image.cols  << std::endl;
+                }
+                */
+                std::pair<std::set<std::pair<int,int> >, float> found_pixels_pair = percolatePixelSpeedUpQ(image,w,N,M,std::make_pair(x,y),ts_threshold_roundness,crack_pixels[tid],background_pixels[tid],background_constant, t1_threshold_background);
+                std::set<std::pair<int,int> > found_pixels = found_pixels_pair.first;
+                const float roundness = found_pixels_pair.second;
+                //if (found_pixels.size() == 1)
+                if (true)
+                {
+                    //a background was added in the percolation process, so this pixel is a background pixel too
+                    if (true)
+                    {
+                        const uint8_t color = image.at<uint8_t>(y,x);
+
+                        if (roundness >= t1_threshold_background)
+                        {
+                            background_pixels[tid].insert(current_pixel_as_pair );
+                            for (auto it = found_pixels.begin(); it != found_pixels.end(); ++it)
+                            {
+                                const uint8_t new_color = image.at<uint8_t>(it->second,it->first);
+                                if (new_color + background_constant > color)
+                                {
+                                    background_pixels[tid].insert(*it);
+                                    resultImage.at<float>(it->second,it->first) = roundness ; // roundness;
+
+                                }
+                            }
+
+                        }
+                        else if (roundness < ts_threshold_roundness)
+                        {
+                            crack_pixels[tid].insert(*found_pixels.begin());
+                            for (auto it = found_pixels.begin(); it != found_pixels.end(); ++it)
+                            {
+                                resultImage.at<float>(it->second,it->first) = roundness ; // roundness;
+                            }
+                        }
+                        else
+                        {
+                            crack_pixels[tid].insert(current_pixel_as_pair );
+                            resultImage.at<float>(y,x) = roundness ; // roundness;
+                        }
+                        //resultImage.at<float>(y,x) = ((float)x) / image.cols ; // roundness;
+                        resultImage.at<float>(y,x) = roundness ; // roundness;
+                    }
+                }
+            }
+            else
+            {
+                lineskips[tid]++;
+            }
+
+        }
+    }
+
+    return resultImage;
+
 }
 
 cv::Mat percolationSpeedUpQ(const cv::Mat& image, float w, int N, int M, float ts_threshold_roundness, float t1_threshold_background)
@@ -502,22 +613,17 @@ cv::Mat percolationSpeedUpQ(const cv::Mat& image, float w, int N, int M, float t
 
     std::set<std::pair<int,int> > all_classified_points;
 
+    int lineskips = 0;
+
     for (int y = 0; y < image.rows; y++)
     {
-        std::cout << "Line: " << y << " of " << image.rows  << std::endl;
+        std::cout << "Line: " << y << " of " << image.rows << ". BG: " << (background_pixels.size()) << " Crack: " << crack_pixels.size() <<  " Lineskip previous line: " << lineskips << std::endl;
+        lineskips = 0;
         for (int x = 0; x < image.cols; x++)
         {
             const std::pair<int,int> current_pixel_as_pair(x,y);
 
-            if (crack_pixels.find( current_pixel_as_pair) != crack_pixels.end())
-            {
-                //do nothing
-            }
-            else if (background_pixels.find( current_pixel_as_pair) != background_pixels.end())
-            {
-                //do nothing
-            }
-            else
+            if (!background_pixels.contains(current_pixel_as_pair) && !crack_pixels.contains(current_pixel_as_pair) && isValidPosition(image,M,x,y))
             {
                 /*
                 if (x % 100 == 0)
@@ -525,79 +631,56 @@ cv::Mat percolationSpeedUpQ(const cv::Mat& image, float w, int N, int M, float t
                     std::cout << "\tLine: " << y << " reached " << x << " of " << image.cols  << std::endl;
                 }
                 */
-                if (isValidPosition(image,M,x,y))
+                std::pair<std::set<std::pair<int,int> >, float> found_pixels_pair = percolatePixelSpeedUpQ(image,w,N,M,std::make_pair(x,y),ts_threshold_roundness,crack_pixels,background_pixels,background_constant, t1_threshold_background);
+                std::set<std::pair<int,int> > found_pixels = found_pixels_pair.first;
+                const float roundness = found_pixels_pair.second;
+                //if (found_pixels.size() == 1)
+                if (true)
                 {
-                    std::pair<std::set<std::pair<int,int> >, float> found_pixels_pair = percolatePixelSpeedUpQ(image,w,N,M,std::make_pair(x,y),ts_threshold_roundness,crack_pixels,background_pixels,background_constant );
-                    std::set<std::pair<int,int> > found_pixels = found_pixels_pair.first;
-                    const float roundness = found_pixels_pair.second;
-                    //if (found_pixels.size() == 1)
-                    if (true)
-                    {
-                        //a background was added in the percolation process, so this pixel is a background pixel too
-                        if (roundness < 0)
-                        {
-                            std::cout << "You should not see me" << std::endl;
-                            //resultImage.at<uint8_t>(y,x) = 255;
-                            background_pixels.insert(*found_pixels.begin());
-                            resultImage.at<float>(y,x) = 1;
-                        }
-                        else
-                        {
-                            const uint8_t color = image.at<uint8_t>(y,x);
-
-                            if (roundness >= t1_threshold_background)
-                            {
-                                background_pixels.insert(current_pixel_as_pair );
-                                for (auto it = found_pixels.begin(); it != found_pixels.end(); ++it)
-                                {
-                                    const uint8_t new_color = image.at<uint8_t>(it->second,it->first);
-                                    if (new_color + background_constant > color)
-                                    {
-                                        background_pixels.insert(*it);
-                                    }
-
-                                }
-
-                            }
-                            else if (roundness < ts_threshold_roundness)
-                            {
-                                crack_pixels.insert(*found_pixels.begin());
-                            }
-                            else
-                            {
-                                crack_pixels.insert(current_pixel_as_pair );
-                            }
-                            //resultImage.at<float>(y,x) = ((float)x) / image.cols ; // roundness;
-                            resultImage.at<float>(y,x) = roundness ; // roundness;
-                        }
-                    }
-                    //more than one pixel found there are several crack pixels. only a single background pixel can be added at a time
-                    else if (found_pixels.size() > 1)
+                    //a background was added in the percolation process, so this pixel is a background pixel too
+                    if (roundness < 0)
                     {
                         std::cout << "You should not see me" << std::endl;
-                        //add all newly found crack pixels to the set of crack pixels
-                        crack_pixels.insert(found_pixels.begin(),found_pixels.end());
-
-                        //set the central pixel value to its fc value
-                        const uint8_t color = image.at<uint8_t>(y,x);
-                        resultImage.at<uint8_t>(y,x) = color;
-
-                        //set all found crack pixels to the fc value found for the center pixel
-                        for (auto it = found_pixels.begin(); it != found_pixels.end(); ++it)
-                        {
-                            const int lx = it->first;
-                            const int ly = it->second;
-                            //resultImage.at<uint8_t>(ly,lx) = color;
-                        }
+                        //resultImage.at<uint8_t>(y,x) = 255;
+                        background_pixels.insert(*found_pixels.begin());
+                        resultImage.at<float>(y,x) = 1;
                     }
                     else
                     {
-                        std::cout << "ERROR: " << "["<<y<<","<<x<<"]" <<" found pixel size is "<< found_pixels.size() << ". This should not happen, the center should always be classified." << std::endl;
-                    }
-                    //resultImage.at<float>(y,x) = percolatePixel(image, w, N, M, std::make_pair(x, y),skip_threshold);
+                        const uint8_t color = image.at<uint8_t>(y,x);
 
+                        if (roundness >= t1_threshold_background)
+                        {
+                            background_pixels.insert(current_pixel_as_pair );
+                            for (auto it = found_pixels.begin(); it != found_pixels.end(); ++it)
+                            {
+                                const uint8_t new_color = image.at<uint8_t>(it->second,it->first);
+                                if (new_color + background_constant > color)
+                                {
+                                    background_pixels.insert(*it);
+                                }
+
+                            }
+
+                        }
+                        else if (roundness < ts_threshold_roundness)
+                        {
+                            crack_pixels.insert(*found_pixels.begin());
+                        }
+                        else
+                        {
+                            crack_pixels.insert(current_pixel_as_pair );
+                        }
+                        //resultImage.at<float>(y,x) = ((float)x) / image.cols ; // roundness;
+                        resultImage.at<float>(y,x) = roundness ; // roundness;
+                    }
                 }
             }
+            else
+            {
+                lineskips++;
+            }
+
         }
     }
 
@@ -871,9 +954,45 @@ void unittest_filter()
     imwrite(image_path+"crackground_"+image_name,crack_image);
 }
 
+
+void openmp_test(cv::Mat& image_given)
+{
+    cv::Mat image = image_given.clone();
+
+    int numthreads = 16;
+    #pragma omp parallel num_threads(numthreads)
+    for (int y = 0; y < image.rows; y++)
+    {
+        int tid = omp_get_thread_num();
+        int worksize_y = image.rows / numthreads;
+        int work_begin_y = worksize_y * tid;
+        int work_end_y = work_begin_y + worksize_y;
+
+        if (y < work_begin_y || y >= work_end_y)
+        {
+            if (tid == numthreads - 1 && y >= work_end_y)
+            {
+                //do nothing
+            }
+            else
+            {
+                continue;
+            }
+
+        }
+
+        int size_x = image.cols/2 + (tid % 2 == 1)*image.cols/2;
+        for (int x = image.cols/2 * (tid%2) ; x < size_x  ; x++)
+        {
+            image.at<uint8_t>(y,x) = tid*10;
+        }
+    }
+
+    cv::imwrite("/home/rohezal/openmptest.png",image);
+}
+
 int main()
 {
-
     //Parameters
     int N = 21;
     int M = 41;
@@ -884,8 +1003,8 @@ int main()
     float t1_background_threshold = 0.8f;
 
 
-    unittest_isInVector();
-    unittest_isinWindow();
+//    unittest_isInVector();
+//    unittest_isinWindow();
 //    unittest_filter();
 //    exit(0);
 
@@ -915,12 +1034,17 @@ int main()
     //cv::resize(gray,gray,cv::Size(gray.cols/2,gray.rows/2));
 
     /*
+    openmp_test(gray);
+    exit(0);
+    */
+
+    /*
     cv::imshow("image", gray);
     cv::waitKey();
     */
     auto start = std::chrono::high_resolution_clock::now();
-
-    cv::Mat percolatedImage = percolationSpeedUpQ(gray,w,N,M,ts_roundness_threshold,t1_background_threshold);
+    cv::Mat percolatedImage = percolationSpeedUpQParallel(gray,w,N,M,ts_roundness_threshold,t1_background_threshold);
+    // cv::Mat percolatedImage = percolationSpeedUpQ(gray,w,N,M,ts_roundness_threshold,t1_background_threshold);
     //cv::Mat percolatedImage = percolation(gray,w,N,M,skip_threshold);
     auto end = std::chrono::high_resolution_clock::now();
     auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(end - start);
