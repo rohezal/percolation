@@ -14,6 +14,14 @@ unsigned int getSquaredDistance(const cv::Point2i p1, const cv::Point2i p2)
     return std::pow(p1.x - p2.x, 2) + std::pow(p1.y - p2.y, 2);
 }
 
+void renderImage(cv::Mat& image, std::set<std::pair<int,int> >& pixels, float value)
+{
+    for (auto iter = pixels.begin(); iter != pixels.end(); ++iter)
+    {
+        image.at<float>(iter->second, iter->first) = value;
+    }
+}
+
 std::pair<cv::Point2i, cv::Point2i>  getMaximumDistancePoints(const std::vector<cv::Point2i>& points)
 {
     uint32_t distance = 0;
@@ -439,50 +447,31 @@ int calculateBackgroundConstant (const cv::Mat& image) //TODO
 std::pair<std::set<std::pair<int,int> >, float> percolatePixelSpeedUpQ(const cv::Mat& image, float w, int N, int M, std::pair<int, int> current_pixel, float ts, std::set<std::pair<int,int> >& crack_pixels, std::set<std::pair<int,int> >& background_pixels, int background_constant, float t1_threshold_background)
 {
 
-    std::pair<std::set<std::pair<int, int>>, float> pixels_threshold = step1to4SpeedUpQ(image, w, N, M,current_pixel,crack_pixels,background_pixels, background_constant);
+    //std::pair<std::set<std::pair<int, int>>, float> pixels_threshold = step1to4SpeedUpQ(image, w, N, M,current_pixel,crack_pixels,background_pixels, background_constant);
+    std::pair<std::set<std::pair<int, int>>, float> pixels_threshold = step1to4(image, w, N, M,current_pixel);
     std::set<std::pair<int, int>> pixels = pixels_threshold.first;
     float threshold = pixels_threshold.second;
 
     /*
-        const float local_roundness = calculateRoundnessFC(pixels.size(),N);
-    //stop after finding out that FC is very round and make everything a background pixel
-    if (local_roundness > t1_threshold_background)
-    {
-        const uint8_t alpha = 5;
-        const cv::Point2i center = cv::Point2i(current_pixel.first, current_pixel.second);
-        const uint8_t color_threshold = image.at<uint8_t>(center) + alpha;
-        background_pixels.insert(current_pixel);
-        for (auto i = pixels.begin(); i != pixels.end(); ++i)
-        {
-            const cv::Point2i dp_pixel = cv::Point2i(i->first, i->second);
-            const uint8_t color_dp_pixel = image.at<uint8_t>(dp_pixel);
-            if (color_dp_pixel > color_threshold)
-            {
-                background_pixels.insert(*i);
-            }
-        }
-
-
-        return std::make_pair(pixels,local_roundness);
-    }
-    */
-
     const float roundness = calculateRoundnessFC(pixels.size(),N);
     return std::make_pair(pixels,roundness);
+    */
 
-    /*
 
     //std::cout << "\t Step1to4 done: " << pixels.size() << std::endl;
     std::set<std::pair<int, int>> percolated_pixels = step5to8(image,pixels,threshold,w,N+2,M,current_pixel);
     //std::cout << "\t Step5to8 done: " << percolated_pixels.size() << std::endl;
     const float roundness = calculateRoundnessFC(percolated_pixels.size(),M);
+    return std::make_pair(percolated_pixels,roundness);
 
+    /*
     if (roundness < ts)
     {
         return std::make_pair(percolated_pixels,roundness);
-    }
+    }*/
 
-    */
+
+
 
 
     /*
@@ -497,7 +486,7 @@ cv::Mat percolationSpeedUpQParallel(const cv::Mat& image, float w, int N, int M,
 {
     cv::Mat resultImage(image.rows, image.cols,CV_32F,1.0f); // 1.0 because 1.0 is background in percolation
     const int background_constant = calculateBackgroundConstant(image);
-    const int numthreads = 16;
+    const int numthreads = 1; //change this to num cores are a user given parameter
 
 
     std::vector<std::set<std::pair<int,int> >> crack_pixels;
@@ -508,6 +497,14 @@ cv::Mat percolationSpeedUpQParallel(const cv::Mat& image, float w, int N, int M,
     std::set<std::pair<int,int> > all_classified_points;
 
     int lineskips[numthreads] = {0};
+
+    std::vector<cv::Mat> result_images(numthreads);
+    std::vector<cv::Mat> fc_images(numthreads);
+
+    for (int i = 0; i < numthreads; i++)
+    {
+        result_images[i] = cv::Mat(image.rows, image.cols, CV_32F, cv::Scalar(1));
+    }
 
     #pragma omp parallel num_threads(numthreads)
     for (int y = 0; y < image.rows; y++)
@@ -529,7 +526,8 @@ cv::Mat percolationSpeedUpQParallel(const cv::Mat& image, float w, int N, int M,
         }
 
         #pragma omp critical
-        if (y == work_begin_y || y == work_end_y-1)
+        //if (y == work_begin_y || y == work_end_y-1)
+        if (true)
         {
             std::cout << "["<< tid << "] / " << work_begin_y  << ". Line: " << y << " of " << image.rows << ". BG: " << (background_pixels[tid].size()) << " Crack: " << crack_pixels[tid].size() <<  " Lineskip previous line: " << lineskips[tid] << std::endl;
         }
@@ -558,21 +556,24 @@ cv::Mat percolationSpeedUpQParallel(const cv::Mat& image, float w, int N, int M,
                     {
                         const uint8_t color = image.at<uint8_t>(y,x);
 
+                        //everything is background here
                         if (roundness >= t1_threshold_background)
                         {
+                            resultImage.at<float>(y,x) = roundness ; // roundness;
+
                             background_pixels[tid].insert(current_pixel_as_pair );
                             for (auto it = found_pixels.begin(); it != found_pixels.end(); ++it)
                             {
                                 const uint8_t new_color = image.at<uint8_t>(it->second,it->first);
-                                if (new_color + background_constant > color)
+                                if (new_color + 10 > color)
                                 {
                                     background_pixels[tid].insert(*it);
                                     resultImage.at<float>(it->second,it->first) = roundness ; // roundness;
-
                                 }
                             }
 
                         }
+                        //multiple pixels are added to the crack pixels
                         else if (roundness < ts_threshold_roundness)
                         {
                             crack_pixels[tid].insert(*found_pixels.begin());
@@ -580,11 +581,14 @@ cv::Mat percolationSpeedUpQParallel(const cv::Mat& image, float w, int N, int M,
                             {
                                 resultImage.at<float>(it->second,it->first) = roundness ; // roundness;
                             }
+                            renderImage(result_images[tid],found_pixels,roundness);
                         }
+                        //one pixel is added a crackpixel
                         else
                         {
                             crack_pixels[tid].insert(current_pixel_as_pair );
                             resultImage.at<float>(y,x) = roundness ; // roundness;
+                            result_images[tid].at<float>(y,x) = roundness; // roundness;
                         }
                         //resultImage.at<float>(y,x) = ((float)x) / image.cols ; // roundness;
                         resultImage.at<float>(y,x) = roundness ; // roundness;
@@ -598,6 +602,31 @@ cv::Mat percolationSpeedUpQParallel(const cv::Mat& image, float w, int N, int M,
 
         }
     }
+
+    cv::Mat combine_image = cv::Mat(image.rows,image.cols,CV_32F ,cv::Scalar(0));
+    std::set<std::pair<int,int> > result_set;
+
+    for (int y = 0; y < image.rows; y++)
+    {
+        for (int x = 0; x < image.cols; x++)
+        {
+            float min_color = 1;
+            for (int i = 0; i < numthreads; i++)
+            {
+                min_color = std::min(min_color, result_images[i].at<float>(y,x));
+            }
+            combine_image.at<float>(y,x) = min_color;
+        }
+    }
+
+    cv::Mat combinedOutputImage;
+    combine_image.convertTo(combinedOutputImage, CV_8U, 255.0);
+
+    cv::imwrite("/home/rohezal/CLionProjects/percolation/results/parallel_images/combined.png", combinedOutputImage);
+
+    //cv::Mat combinedImage = cv::Mat(image.rows,image.cols,CV_8UC1,cv::Scalar(0));
+    //renderImage(combinedImage, result_set,255);
+
 
     return resultImage;
 
@@ -996,10 +1025,9 @@ int main()
     //Parameters
     int N = 21;
     int M = 41;
-    float Ts_for_FC = 0.6f;
     float w = 1;
     int skip_threshold = -1;
-    float ts_roundness_threshold = 0.6f;
+    float ts_roundness_threshold = 0.4f;
     float t1_background_threshold = 0.8f;
 
 
@@ -1043,8 +1071,8 @@ int main()
     cv::waitKey();
     */
     auto start = std::chrono::high_resolution_clock::now();
-    cv::Mat percolatedImage = percolationSpeedUpQParallel(gray,w,N,M,ts_roundness_threshold,t1_background_threshold);
-    // cv::Mat percolatedImage = percolationSpeedUpQ(gray,w,N,M,ts_roundness_threshold,t1_background_threshold);
+    //cv::Mat percolatedImage = percolationSpeedUpQParallel(gray,w,N,M,ts_roundness_threshold,t1_background_threshold);
+    cv::Mat percolatedImage = percolationSpeedUpQ(gray,w,N,M,ts_roundness_threshold,t1_background_threshold);
     //cv::Mat percolatedImage = percolation(gray,w,N,M,skip_threshold);
     auto end = std::chrono::high_resolution_clock::now();
     auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(end - start);
