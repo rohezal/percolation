@@ -482,11 +482,10 @@ std::pair<std::set<std::pair<int,int> >, float> percolatePixelSpeedUpQ(const cv:
     ///return std::make_pair(std::set<std::pair<int,int> > {current_pixel},roundness);
 }
 
-cv::Mat percolationSpeedUpQParallel(const cv::Mat& image, float w, int N, int M, float ts_threshold_roundness, float t1_threshold_background)
+cv::Mat percolationSpeedUpQParallel(const cv::Mat& image, float w, int N, int M, float ts_threshold_roundness, float t1_threshold_background, const int numthreads)
 {
     cv::Mat resultImage(image.rows, image.cols,CV_32F,1.0f); // 1.0 because 1.0 is background in percolation
     const int background_constant = calculateBackgroundConstant(image);
-    const int numthreads = 1; //change this to num cores are a user given parameter
 
 
     std::vector<std::set<std::pair<int,int> >> crack_pixels;
@@ -622,7 +621,7 @@ cv::Mat percolationSpeedUpQParallel(const cv::Mat& image, float w, int N, int M,
     cv::Mat combinedOutputImage;
     combine_image.convertTo(combinedOutputImage, CV_8U, 255.0);
 
-    cv::imwrite("/home/rohezal/CLionProjects/percolation/results/parallel_images/combined.png", combinedOutputImage);
+    cv::imwrite("../results/parallel_images/combined.png", combinedOutputImage);
 
     //cv::Mat combinedImage = cv::Mat(image.rows,image.cols,CV_8UC1,cv::Scalar(0));
     //renderImage(combinedImage, result_set,255);
@@ -1020,15 +1019,172 @@ void openmp_test(cv::Mat& image_given)
     cv::imwrite("/home/rohezal/openmptest.png",image);
 }
 
-int main()
+enum percolation_method
 {
-    //Parameters
+    classic,
+    speedup,
+    speed_parallel
+};
+
+struct Config {
+    // positional arguments
+    percolation_method method;
+    std::string image_path;
+
+    // optional arguments
+    bool help = false;
+    bool filter = false;
     int N = 21;
     int M = 41;
-    float w = 1;
-    int skip_threshold = -1;
     float ts_roundness_threshold = 0.4f;
     float t1_background_threshold = 0.8f;
+    std::string output;
+    int threads = 1;
+};
+
+void printUsage()
+{
+    std::cout << "Usage: ./percolation <method> <path> [options] \n\n"
+              << "Positional arguments:\n"
+              << "  method                 Processing method: classic | speedup | speed_parallel.\n"
+              << "  image                 Path to the image file.\n\n"
+              << "Options:\n"
+              << "  --filter               Enables the denoise filter (default: false).\n"
+              << "  --N <N>                Starting window size (default: 21).\n"
+              << "  --M <M>                Maximal window size (default: 41).\n"
+              << "  --threshold_ts <ts>    Threshold for roundness of the percolation region (default: 0.4).\n"
+              << "  --threshold_t1 <t1>    Threshold to determine if pixel is background (default: 0.8).\n"
+              << "  --threads <num>        Number of threads (method: speed_parallel, default: 1).\n"
+              << "  --output <file>        Output file (default: <image_name>.png)\n";
+}
+
+void debug(Config cfg)
+{
+    std::cout << "method: " << cfg.method << std::endl
+              << "image: " << cfg.image_path << std::endl
+              << "filter: " << cfg.filter << std::endl
+              << "N: " << cfg.N << std::endl
+              << "M: " << cfg.M << std::endl
+              << "threshold_ts: " << cfg.ts_roundness_threshold << std::endl
+              << "threshold_t1: " << cfg.t1_background_threshold << std::endl
+              << "threads: " << cfg.threads << std::endl
+              << "output: " << cfg.output << std::endl
+              << "help: " << cfg.help << std::endl;
+}
+
+Config parseArgs(int argc, char* argv[]) // TODO: add fc_max, radius_max
+{
+    if (argc < 3)
+    {
+        throw std::runtime_error("Missing required positional arguments <method> <image>");
+    }
+
+    Config cfg;
+
+    std::string method = argv[1];
+    if(method == "classic")
+    {
+        cfg.method = classic;
+    }
+    else if(method == "speedup")
+    {
+        cfg.method = speedup;
+    }
+    else if(method == "speed_parallel")
+    {
+        cfg.method = speed_parallel;
+    }
+    else
+    {
+        throw std::runtime_error("Method does not exist. Please choose between classic, speedup and speed_parallel.");
+    }
+
+    cfg.image_path = argv[2];
+
+    for(int i = 3; i < argc; ++i)
+    {
+        std::string arg = argv[i];
+
+        if (arg == "-h")
+        {
+            printUsage();
+            cfg.help = true;
+            return cfg;
+        }
+        else if(arg == "--filter")
+        {
+            cfg.filter = true;
+        }
+        else if(arg == "--N")
+        {
+            if (i + 1 >= argc)
+            {
+                throw std::runtime_error("Missing value after --N");
+            }
+            cfg.N = std::stoi(argv[++i]);
+        }
+        else if(arg == "--M")
+        {
+            if (i + 1 >= argc)
+            {
+                throw std::runtime_error("Missing value after --M");
+            }
+            cfg.M = std::stoi(argv[++i]);
+        }
+        else if(arg == "--threshold_ts")
+        {
+            if (i + 1 >= argc)
+            {
+                throw std::runtime_error("Missing value after --threshold_ts");
+            }
+            cfg.ts_roundness_threshold = std::stof(argv[++i]);
+        }
+        else if(arg == "--threshold_t1")
+        {
+            if (i + 1 >= argc)
+            {
+                throw std::runtime_error("Missing value after --threshold_t1");
+            }
+            cfg.t1_background_threshold = std::stof(argv[++i]);
+        }
+        else if(arg == "--threads")
+        {
+            if (i + 1 >= argc)
+            {
+                throw std::runtime_error("Missing value after --threads");
+            }
+            cfg.threads = std::stoi(argv[++i]);
+        }
+        else if(arg == "--output")
+        {
+            if (i + 1 >= argc)
+            {
+                throw std::runtime_error("Missing value after --output");
+            }
+            cfg.output = argv[++i];
+        }
+        else {
+            throw std::runtime_error("Unknown option: " + arg);
+        }
+    }
+
+    return cfg;
+}
+
+int main(int argc, char* argv[])
+{
+    // Argument Parser
+    try {
+        Config cfg = parseArgs(argc, argv);
+        if(cfg.help)
+        {
+            return 0;
+        }
+
+        //Parameters
+        float w = 1;
+        int skip_threshold = -1;
+        std::string skip_string = std::to_string(skip_threshold);
 
 
 //    unittest_isInVector();
@@ -1037,67 +1193,117 @@ int main()
 //    exit(0);
 
 
-    //
+        //
 
-    std::string image_path = "../data/";
-    std::string image_name = "crack_small.png";
+//        std::string image_path = "../data/";
+//        std::string image_name = "crack_small.png";
+        std::string image_name = "";
+        std::string output_path = cfg.output;
+        if (cfg.output == "")
+        {
+            int dot_position = cfg.image_path.find_first_of(".");
 
-    int dot_position = image_name.find_first_of(".");
+//            image_name = cfg.image_path;
 
-    std::string image_name_without_extension = image_name;
+            if (dot_position != std::string::npos)
+            {
+                image_name = cfg.image_path.substr(0, dot_position);
+            }
 
-    if (dot_position != std::string::npos)
-    {
-        image_name_without_extension = image_name.substr(0,dot_position);
+            output_path = image_name+"_"+skip_string+"_result_image.png";
+        }
+
+
+        //auto x = std::views::split(image_name,".").front();
+
+        //cv::Mat image = cv::imread("../data/crack.png");
+        cv::Mat image = cv::imread(cfg.image_path);
+        cv::Mat gray;
+
+        cv::cvtColor(image, gray, cv::COLOR_BGR2GRAY);
+        //cv::resize(gray,gray,cv::Size(gray.cols/2,gray.rows/2));
+
+        /*
+        openmp_test(gray);
+        exit(0);
+        */
+
+        /*
+        cv::imshow("image", gray);
+        cv::waitKey();
+        */
+        auto start = std::chrono::high_resolution_clock::now();
+        cv::Mat percolatedImage;
+        switch (cfg.method) {
+            case speedup:
+                percolatedImage = percolationSpeedUpQ(gray,w,cfg.N,cfg.M,cfg.ts_roundness_threshold,cfg.t1_background_threshold);
+                break;
+            case speed_parallel:
+                percolatedImage = percolationSpeedUpQParallel(gray,w,cfg.N,cfg.M,cfg.ts_roundness_threshold,cfg.t1_background_threshold, cfg.threads);
+                break;
+            default:
+                percolatedImage = percolation(gray,w,cfg.N,cfg.M,skip_threshold);
+
+        }
+        auto end = std::chrono::high_resolution_clock::now();
+        auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(end - start);
+
+        if(cfg.filter) // TODO: Fix
+        {
+            const float fc_max = 0.25f;
+            const float radius_max = 20.0f;
+//            cv::Mat grey;
+            cv::Mat crack_image = cv::Mat(percolatedImage.rows,percolatedImage.cols,CV_8UC1,cv::Scalar(0));
+            cv::Mat background_image = cv::Mat(percolatedImage.rows,percolatedImage.cols,CV_8UC1,cv::Scalar(0));;
+//
+//            cv::cvtColor(percolatedImage, grey, cv::COLOR_BGR2GRAY);
+
+            std::pair<std::map<std::pair<int,int>, float>,  std::map<std::pair<int,int>, float> > result_pixels = percolationFilter(percolatedImage,fc_max,radius_max,cfg.M);
+
+            std::map<std::pair<int,int>, float> crack_pixels = result_pixels.first;
+            std::map<std::pair<int,int>, float> background_pixels = result_pixels.second;
+
+            for(auto it = crack_pixels.begin(); it != crack_pixels.end(); ++it)
+            {
+                const std::pair<int,int> temp_coords = it->first;
+                crack_image.at<uint8_t>(temp_coords.second,temp_coords.first) = 255;
+            }
+
+            for(auto it = background_pixels.begin(); it != background_pixels.end(); ++it)
+            {
+                const std::pair<int,int> temp_coords = it->first;
+                background_image.at<uint8_t>(temp_coords.second,temp_coords.first) = 255;
+            }
+
+            imwrite(image_name+"_background.png",background_image);
+            imwrite(image_name+"_crackground.png",crack_image);
+        }
+
+        std::cout << "Runtime: " << duration.count() << std::endl;
+        std::ofstream outfile ("../results/runtime_"+image_name+"_"+skip_string+".txt");
+        outfile << "Runtime: " << duration.count() << std::endl;
+        outfile.close();
+
+
+        cv::Mat output_image;
+        percolatedImage.convertTo(output_image, CV_8U, 255.0);
+        imwrite(output_path,output_image);
+        cv::Mat binary_image;
+        cv::threshold(output_image,binary_image,128,255,cv::THRESH_BINARY);
+        imwrite("../results/"+image_name+"_"+skip_string+"_binary_image.png",binary_image);
+
+        std::cout << "Saved to: " << output_path << std::endl; // TODO: adjust the different methods
+
+
+        cv::imshow("image", output_image);
+        cv::waitKey();
+
+
+    } catch (const std::exception& e) {
+        std::cerr << "Error: " << e.what() << "\n\n";
+        printUsage();
+        return 1;
     }
-
-    //auto x = std::views::split(image_name,".").front();
-
-
-    //cv::Mat image = cv::imread("../data/crack.png");
-    cv::Mat image = cv::imread(image_path+image_name);
-    cv::Mat gray;
-
-    cv::cvtColor(image, gray, cv::COLOR_BGR2GRAY);
-    //cv::resize(gray,gray,cv::Size(gray.cols/2,gray.rows/2));
-
-    /*
-    openmp_test(gray);
-    exit(0);
-    */
-
-    /*
-    cv::imshow("image", gray);
-    cv::waitKey();
-    */
-    auto start = std::chrono::high_resolution_clock::now();
-    //cv::Mat percolatedImage = percolationSpeedUpQParallel(gray,w,N,M,ts_roundness_threshold,t1_background_threshold);
-    cv::Mat percolatedImage = percolationSpeedUpQ(gray,w,N,M,ts_roundness_threshold,t1_background_threshold);
-    //cv::Mat percolatedImage = percolation(gray,w,N,M,skip_threshold);
-    auto end = std::chrono::high_resolution_clock::now();
-    auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(end - start);
-
-
-    std::string skip_string = std::to_string(skip_threshold);
-    std::cout << "Runtime: " << duration.count() << std::endl;
-    std::ofstream outfile ("../results/runtime_"+image_name_without_extension+"_"+skip_string+".txt");
-    outfile << "Runtime: " << duration.count() << std::endl;
-    outfile.close();
-
-
-    cv::Mat output_image;
-    percolatedImage.convertTo(output_image, CV_8U, 255.0);
-    imwrite("../results/"+image_name_without_extension+"_"+skip_string+"_result_image.png",output_image);
-    cv::Mat binary_image;
-    cv::threshold(output_image,binary_image,128,255,cv::THRESH_BINARY);
-    imwrite("../results/"+image_name_without_extension+"_"+skip_string+"_binary_image.png",binary_image);
-
-
-
-    /*
-    cv::imshow("image", percolatedImage);
-    cv::waitKey();
-    */
 
     return 0;
 }
