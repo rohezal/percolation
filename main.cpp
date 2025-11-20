@@ -495,7 +495,8 @@ cv::Mat percolationSpeedUpQParallel(const cv::Mat& image, float w, int N, int M,
 
     std::set<std::pair<int,int> > all_classified_points;
 
-    int lineskips[numthreads] = {0};
+    int lineskips[numthreads];
+    memset(lineskips, 0, sizeof(int));
 
     std::vector<cv::Mat> result_images(numthreads);
     std::vector<cv::Mat> fc_images(numthreads);
@@ -618,10 +619,95 @@ cv::Mat percolationSpeedUpQParallel(const cv::Mat& image, float w, int N, int M,
         }
     }
 
-    cv::Mat combinedOutputImage;
-    combine_image.convertTo(combinedOutputImage, CV_8U, 255.0);
+//    cv::Mat combinedOutputImage;
+//    combine_image.convertTo(combinedOutputImage, CV_8U, 255.0);
+//    cv::imshow("Before static", combinedOutputImage);
+//    cv::waitKey(0);
+//
+//    std::set<std::pair<int,int>> combined_crack_pixels;
+//    std::set<std::pair<int,int>> combined_background_pixels;
+//    for (int i = 0; i < numthreads; i++)
+//    {
+//        combined_crack_pixels.insert(crack_pixels[i].begin(), crack_pixels[i].end());
+//        combined_background_pixels.insert(background_pixels[i].begin(), background_pixels[i].end());
+//    }
+//
+//    for (int y = 0; y < image.rows; y++)
+//    {
+//        std::cout << "Line: " << y << " of " << image.rows << ". BG: " << (background_pixels.size()) << " Crack: " << crack_pixels.size() <<  " Lineskip previous line: " << lineskips << std::endl;
+//        for (int x = 0; x < image.cols; x++)
+//        {
+//            const std::pair<int,int> current_pixel_as_pair(x,y);
+//
+//            if (!combined_background_pixels.contains(current_pixel_as_pair) && !combined_crack_pixels.contains(current_pixel_as_pair) && isValidPosition(image,M,x,y))
+//            {
+//                /*
+//                if (x % 100 == 0)
+//                {
+//                    std::cout << "\tLine: " << y << " reached " << x << " of " << image.cols  << std::endl;
+//                }
+//                */
+//                std::pair<std::set<std::pair<int,int> >, float> found_pixels_pair = percolatePixelSpeedUpQ(image,w,N,M,std::make_pair(x,y),ts_threshold_roundness,combined_crack_pixels,combined_background_pixels,background_constant, t1_threshold_background);
+//                std::set<std::pair<int,int> > found_pixels = found_pixels_pair.first;
+//                const float roundness = found_pixels_pair.second;
+//                //if (found_pixels.size() == 1)
+//                if (true)
+//                {
+//                    //a background was added in the percolation process, so this pixel is a background pixel too
+//                    if (roundness < 0)
+//                    {
+//                        std::cout << "You should not see me" << std::endl;
+//                        //resultImage.at<uint8_t>(y,x) = 255;
+//                        combined_background_pixels.insert(*found_pixels.begin());
+//                        combine_image.at<float>(y,x) = 1;
+//                    }
+//                    else
+//                    {
+//                        const uint8_t color = image.at<uint8_t>(y,x);
+//
+//                        if (roundness >= t1_threshold_background)
+//                        {
+//                            combined_background_pixels.insert(current_pixel_as_pair );
+//                            for (auto it = found_pixels.begin(); it != found_pixels.end(); ++it)
+//                            {
+//                                const uint8_t new_color = image.at<uint8_t>(it->second,it->first);
+//                                if (new_color + background_constant > color)
+//                                {
+//                                    combined_background_pixels.insert(*it);
+//                                }
+//
+//                            }
+//
+//                        }
+//                        else if (roundness < ts_threshold_roundness)
+//                        {
+//                            combined_crack_pixels.insert(*found_pixels.begin());
+//                        }
+//                        else
+//                        {
+//                            combined_crack_pixels.insert(current_pixel_as_pair );
+//                        }
+//                        //resultImage.at<float>(y,x) = ((float)x) / image.cols ; // roundness;
+//                        combine_image.at<float>(y,x) = roundness ; // roundness;
+//                    }
+//                }
+//            }
+//
+//        }
+//    }
 
-    cv::imwrite("../results/parallel_images/combined.png", combinedOutputImage);
+
+    cv::Mat combinedOutputImageAfter;
+    combine_image.convertTo(combinedOutputImageAfter, CV_8U, 255.0);
+
+//    cv::imshow("After static", combinedOutputImageAfter);
+//    cv::waitKey(0);
+//    cv::destroyAllWindows();
+    cv::imwrite("../results/parallel_images/combined.png", combinedOutputImageAfter);
+
+    return combine_image;
+
+
 
     //cv::Mat combinedImage = cv::Mat(image.rows,image.cols,CV_8UC1,cv::Scalar(0));
     //renderImage(combinedImage, result_set,255);
@@ -1034,6 +1120,8 @@ struct Config {
     // optional arguments
     bool help = false;
     bool filter = false;
+    float fc_max = 0.25f;
+    float radius_max = 20.0f;
     int N = 21;
     int M = 41;
     float ts_roundness_threshold = 0.4f;
@@ -1046,16 +1134,18 @@ void printUsage()
 {
     std::cout << "Usage: ./percolation <method> <path> [options] \n\n"
               << "Positional arguments:\n"
-              << "  method                 Processing method: classic | speedup | speed_parallel.\n"
-              << "  image                 Path to the image file.\n\n"
+              << "  method, STR                   Processing method: classic | speedup | speed_parallel.\n"
+              << "  image, STR                    Path to the image file.\n\n"
               << "Options:\n"
-              << "  --filter               Enables the denoise filter (default: false).\n"
-              << "  --N <N>                Starting window size (default: 21).\n"
-              << "  --M <M>                Maximal window size (default: 41).\n"
-              << "  --threshold_ts <ts>    Threshold for roundness of the percolation region (default: 0.4).\n"
-              << "  --threshold_t1 <t1>    Threshold to determine if pixel is background (default: 0.8).\n"
-              << "  --threads <num>        Number of threads (method: speed_parallel, default: 1).\n"
-              << "  --output <file>        Output file (default: <image_name>.png)\n";
+              << "  --filter, BOOL                Enables the denoise filter (default: false).\n"
+              << "  --fc_max, FLOAT               Brightness threshold for pixels (Needs filter enabled, default: 0.25).\n"
+              << "  --radius_max, FLOAT           Threshold for roundness of the percolation region (Needs filter enabled, default: 20.0).\n"
+              << "  --N <N>, INT                  Starting window size (default: 21).\n"
+              << "  --M <M>, INT                  Maximal window size (default: 41).\n"
+              << "  --threshold_ts <ts>, FLOAT    Threshold for roundness of the percolation region (default: 0.4).\n"
+              << "  --threshold_t1 <t1>, FLOAT    Threshold to determine if pixel is background (default: 0.8).\n"
+              << "  --threads <num>, INT          Number of threads (method: speed_parallel, default: 1).\n"
+              << "  --output <file>, STR          Output file (default: <image_name>.png)\n";
 }
 
 void debug(Config cfg)
@@ -1063,6 +1153,8 @@ void debug(Config cfg)
     std::cout << "method: " << cfg.method << std::endl
               << "image: " << cfg.image_path << std::endl
               << "filter: " << cfg.filter << std::endl
+              << "fc_max: " << cfg.fc_max << std::endl
+              << "radius_max: " << cfg.radius_max << std::endl
               << "N: " << cfg.N << std::endl
               << "M: " << cfg.M << std::endl
               << "threshold_ts: " << cfg.ts_roundness_threshold << std::endl
@@ -1072,7 +1164,15 @@ void debug(Config cfg)
               << "help: " << cfg.help << std::endl;
 }
 
-Config parseArgs(int argc, char* argv[]) // TODO: add fc_max, radius_max
+bool is_valid_input(const std::string& s)
+{
+    return std::all_of(std::begin(s), std::end(s),
+                       [](unsigned char c) {
+                           return (reinterpret_cast<const char *>(c) == ".") || std::isdigit(c);
+                       });
+}
+
+Config parseArgs(int argc, char* argv[])
 {
     if (argc < 3)
     {
@@ -1115,9 +1215,25 @@ Config parseArgs(int argc, char* argv[]) // TODO: add fc_max, radius_max
         {
             cfg.filter = true;
         }
+        else if(arg == "--fc_max")
+        {
+            if (i + 1 >= argc || !is_valid_input(argv[i + 1]))
+            {
+                throw std::runtime_error("Missing value after --fc_max");
+            }
+            cfg.fc_max = std::stof(argv[++i]);
+        }
+        else if(arg == "--radius_max")
+        {
+            if (i + 1 >= argc || !is_valid_input(argv[i + 1]))
+            {
+                throw std::runtime_error("Missing value after --radius_max");
+            }
+            cfg.radius_max = std::stof(argv[++i]);
+        }
         else if(arg == "--N")
         {
-            if (i + 1 >= argc)
+            if (i + 1 >= argc || !is_valid_input(argv[i + 1]))
             {
                 throw std::runtime_error("Missing value after --N");
             }
@@ -1125,7 +1241,7 @@ Config parseArgs(int argc, char* argv[]) // TODO: add fc_max, radius_max
         }
         else if(arg == "--M")
         {
-            if (i + 1 >= argc)
+            if (i + 1 >= argc || !is_valid_input(argv[i + 1]))
             {
                 throw std::runtime_error("Missing value after --M");
             }
@@ -1133,7 +1249,7 @@ Config parseArgs(int argc, char* argv[]) // TODO: add fc_max, radius_max
         }
         else if(arg == "--threshold_ts")
         {
-            if (i + 1 >= argc)
+            if (i + 1 >= argc || !is_valid_input(argv[i + 1]))
             {
                 throw std::runtime_error("Missing value after --threshold_ts");
             }
@@ -1141,7 +1257,7 @@ Config parseArgs(int argc, char* argv[]) // TODO: add fc_max, radius_max
         }
         else if(arg == "--threshold_t1")
         {
-            if (i + 1 >= argc)
+            if (i + 1 >= argc || !is_valid_input(argv[i + 1]))
             {
                 throw std::runtime_error("Missing value after --threshold_t1");
             }
@@ -1149,7 +1265,7 @@ Config parseArgs(int argc, char* argv[]) // TODO: add fc_max, radius_max
         }
         else if(arg == "--threads")
         {
-            if (i + 1 >= argc)
+            if (i + 1 >= argc || !is_valid_input(argv[i + 1]))
             {
                 throw std::runtime_error("Missing value after --threads");
             }
@@ -1157,7 +1273,7 @@ Config parseArgs(int argc, char* argv[]) // TODO: add fc_max, radius_max
         }
         else if(arg == "--output")
         {
-            if (i + 1 >= argc)
+            if (i + 1 >= argc || !is_valid_input(argv[i + 1])) // TODO: function
             {
                 throw std::runtime_error("Missing value after --output");
             }
@@ -1250,15 +1366,13 @@ int main(int argc, char* argv[])
 
         if(cfg.filter) // TODO: Fix
         {
-            const float fc_max = 0.25f;
-            const float radius_max = 20.0f;
 //            cv::Mat grey;
             cv::Mat crack_image = cv::Mat(percolatedImage.rows,percolatedImage.cols,CV_8UC1,cv::Scalar(0));
             cv::Mat background_image = cv::Mat(percolatedImage.rows,percolatedImage.cols,CV_8UC1,cv::Scalar(0));;
 //
 //            cv::cvtColor(percolatedImage, grey, cv::COLOR_BGR2GRAY);
 
-            std::pair<std::map<std::pair<int,int>, float>,  std::map<std::pair<int,int>, float> > result_pixels = percolationFilter(percolatedImage,fc_max,radius_max,cfg.M);
+            std::pair<std::map<std::pair<int,int>, float>,  std::map<std::pair<int,int>, float> > result_pixels = percolationFilter(percolatedImage,cfg.fc_max,cfg.radius_max,cfg.M);
 
             std::map<std::pair<int,int>, float> crack_pixels = result_pixels.first;
             std::map<std::pair<int,int>, float> background_pixels = result_pixels.second;
