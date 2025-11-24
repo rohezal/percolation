@@ -194,6 +194,36 @@ Config parseArgs(int argc, char* argv[])
 }
 
 
+void unittest_isInVector()
+{
+    std::vector<cv::Point2i> points;
+    points.push_back(cv::Point2i(0,0));
+    points.push_back(cv::Point2i(1,1));
+    points.push_back(cv::Point2i(2,3));
+    points.push_back(cv::Point2i(4,4));
+
+    cv::Point2i testpoint = cv::Point2i(1,1) ;
+    std::cout << "Should be in points " << isInVector(testpoint,points) << std::endl;
+
+    testpoint = cv::Point2i(2,1) ;
+
+    std::cout << "Should not be in points " << isInVector(testpoint,points) << std::endl;
+
+
+}
+
+void unittest_isinWindow()
+{
+    std::pair<int, int> testpoint = std::make_pair(14,14) ;
+    std::pair<int, int> center = std::make_pair(15,15) ;
+    int N = 10;
+    std::cout << "isInWindow 14,14:  " << isInWindow(testpoint,center,N) << std::endl;
+    testpoint = std::make_pair(2,2) ;
+    std::cout << "isInWindow 2,2:  " << isInWindow(testpoint,center,N) << std::endl;
+
+}
+
+
 void unittest_filter()
 {
     std::string image_path = "../results/";
