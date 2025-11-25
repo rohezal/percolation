@@ -515,7 +515,6 @@ cv::Mat percolationSpeedUpQParallel(const cv::Mat& image, float w, int N, int M,
                             //one pixel is added a crackpixel
                         else
                         {
-                            crack_pixels[tid].insert(current_pixel_as_pair );
                             resultImage.at<float>(y,x) = roundness ; // roundness;
                             result_images[tid].at<float>(y,x) = roundness; // roundness;
                         }
@@ -547,12 +546,109 @@ cv::Mat percolationSpeedUpQParallel(const cv::Mat& image, float w, int N, int M,
             combine_image.at<float>(y,x) = min_color;
         }
     }
+    cv::Mat combinedOutputImage;
+    combine_image.convertTo(combinedOutputImage, CV_8U, 255.0);
+    cv::imshow("Before seriell", combinedOutputImage);
+    cv::imwrite("../results/test_seriell/before_seriell.png", combinedOutputImage);
+    cv::waitKey(0);
 
+    std::set<std::pair<int,int>> combined_crack_pixels;
+    std::set<std::pair<int,int>> combined_background_pixels;
+    for (int i = 0; i < numthreads; i++)
+    {
+        combined_crack_pixels.insert(crack_pixels[i].begin(), crack_pixels[i].end());
+        combined_background_pixels.insert(background_pixels[i].begin(), background_pixels[i].end());
+    }
+
+    int lineskips_i = 0;
+    for (int y = 0; y < image.rows; y++)
+    {
+        std::cout << "Line: " << y << " of " << image.rows << ". BG: " << (combined_background_pixels.size()) << " Crack: " << combined_crack_pixels.size() <<  " Lineskip previous line: " << lineskips_i << std::endl;
+        lineskips_i = 0;
+        for (int x = 0; x < image.cols; x++)
+        {
+            const std::pair<int,int> current_pixel_as_pair(x,y);
+
+            if (!combined_background_pixels.contains(current_pixel_as_pair) && !combined_crack_pixels.contains(current_pixel_as_pair))
+            {
+                /*
+                if (x % 100 == 0)
+                {
+                    std::cout << "\tLine: " << y << " reached " << x << " of " << image.cols  << std::endl;
+                }
+                */
+                std::pair<std::set<std::pair<int,int> >, float> found_pixels_pair = percolatePixelSpeedUpQ(image,w,N,M,std::make_pair(x,y),ts_threshold_roundness,combined_crack_pixels,combined_background_pixels,background_constant, t1_threshold_background);
+                std::set<std::pair<int,int> > found_pixels = found_pixels_pair.first;
+                const float roundness = found_pixels_pair.second;
+                //if (found_pixels.size() == 1)
+                if (true)
+                {
+                    //a background was added in the percolation process, so this pixel is a background pixel too
+                    if (roundness < 0)
+                    {
+                        std::cout << "You should not see me" << std::endl;
+                        //resultImage.at<uint8_t>(y,x) = 255;
+                        combined_background_pixels.insert(current_pixel_as_pair);
+                        combine_image.at<float>(y,x) = 1;
+                    }
+                    else
+                    {
+                        const uint8_t color = image.at<uint8_t>(y,x);
+
+                        if (roundness >= t1_threshold_background)
+                        {
+                            combined_background_pixels.insert(current_pixel_as_pair );
+                            for (auto it = found_pixels.begin(); it != found_pixels.end(); ++it)
+                            {
+                                const uint8_t new_color = image.at<uint8_t>(it->second,it->first);
+                                if (new_color + background_constant > color)
+                                {
+                                    combined_background_pixels.insert(*it);
+                                }
+
+                            }
+
+                        }
+                        else if (roundness < ts_threshold_roundness)
+                        {
+                            combined_crack_pixels.insert(current_pixel_as_pair);
+                        }
+                        else
+                        {
+                            combined_crack_pixels.insert(current_pixel_as_pair );
+                        }
+                        //resultImage.at<float>(y,x) = ((float)x) / image.cols ; // roundness;
+                        combine_image.at<float>(y,x) = roundness ; // roundness;
+                    }
+                }
+            }
+            else
+            {
+                lineskips_i++;
+            }
+
+        }
+    }
+    combined_crack_pixels.insert(combined_background_pixels.begin(), combined_background_pixels.end());
+    std::cout << combined_crack_pixels.size() << std::endl;
     cv::Mat combinedOutputImageAfter;
     combine_image.convertTo(combinedOutputImageAfter, CV_8U, 255.0);
-    cv::imwrite("../results/parallel_images/combined.png", combinedOutputImageAfter);
+
+    cv::imshow("After seriell", combinedOutputImageAfter);
+    cv::waitKey(0);
+    cv::destroyAllWindows();
+    cv::imwrite("../results/test_seriell/after_seriell.png", combinedOutputImageAfter);
+
 
     return combine_image;
+
+
+
+    //cv::Mat combinedImage = cv::Mat(image.rows,image.cols,CV_8UC1,cv::Scalar(0));
+    //renderImage(combinedImage, result_set,255);
+
+
+    return resultImage;
 
 }
 
