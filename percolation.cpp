@@ -63,69 +63,6 @@ int calculateThreshold(const  cv::Mat& image, const  std::vector<cv::Point2i>& p
     return result;
 }*/
 
-inline float calculateRoundnessFC(const int size, const float N)
-{
-    const float result = (4*size) / (std::numbers::pi * N*N);
-    return result;
-}
-
-inline bool isInWindow(std::pair<int, int> current_point, std::pair<int, int> center, int N)
-{
-
-    int left_boundary = center.first - N/2;
-    int right_boundary = center.first + N/2;
-    int top_boundary = center.second - N/2;
-    int bottom_boundary = center.second + N/2;
-
-    bool left_test = current_point.first >= left_boundary;
-    bool right_test = current_point.first < right_boundary;
-    bool top_test = current_point.second >= top_boundary;
-    bool bottom_test = current_point.second < bottom_boundary;
-
-    return left_test && right_test && top_test && bottom_test;
-}
-
-inline bool isValidPosition(const cv::Mat& image, const  int x, const  int y)
-{
-    const int max_y = image.rows;
-    const int max_x = image.cols;
-
-    return x >= 0 && y >= 0 && x < max_x && y < max_y;
-}
-
-inline bool isValidPosition(const cv::Mat& image, const cv::Point2i point)
-{
-    const int max_y = image.rows;
-    const int max_x = image.cols;
-
-    return point.x >= 0 && point.y >= 0 && point.x < max_x && point.y < max_y;
-}
-
-inline bool isValidPosition(const cv::Mat& image, const std::pair<int,int> point)
-{
-    const int max_y = image.rows;
-    const int max_x = image.cols;
-
-    return point.first >= 0 && point.second >= 0 && point.first < max_x && point.second < max_y;
-}
-
-inline bool isInVector(const cv::Point2i point, const std::vector<cv::Point2i>& pixels)
-{
-    return std::find(pixels.begin(), pixels.end(), point) != pixels.end();
-}
-
-inline bool isInSet(const cv::Point2i point, const std::set<std::pair<int,int> >& pixels)
-{
-    const std::pair<int,int> point_pair(point.x,point.y);
-    return pixels.contains(point_pair);
-}
-
-inline bool isInSet(const std::pair<int,int> point, const std::set<std::pair<int,int> >& pixels)
-{
-    return pixels.contains(point);
-    //return std::find(pixels.begin(), pixels.end(), point_pair) != pixels.end();
-}
-
 std::vector<cv::Point2i> getNeighbours(const std::vector<cv::Point2i>& pixels, const cv::Mat& image)
 {
     std::vector<cv::Point2i> visitedPixels;
