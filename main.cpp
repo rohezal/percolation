@@ -288,29 +288,36 @@ void openmp_test(cv::Mat& image_given)
     cv::Mat image = image_given.clone();
 
     int numthreads = 16;
+    int M = 41;
+
+    int debugArray[16] = {0};
+    int lines_to_process = (image.rows - 2*M);
+    numthreads = lines_to_process / M;
+
+    std::cout << numthreads << std::endl;
+
+
     #pragma omp parallel num_threads(numthreads)
     for (int y = 0; y < image.rows; y++)
     {
-        int tid = omp_get_thread_num();
-        int worksize_y = image.rows / numthreads;
-        int work_begin_y = worksize_y * tid;
-        int work_end_y = work_begin_y + worksize_y;
+        const int tid = omp_get_thread_num();
+        const int worksize_y = (image.rows - 2*M)  / numthreads;
+        const int work_begin_y = M + ((image.rows - 2*M)  / numthreads) * tid;
+        const int work_end_y = work_begin_y + worksize_y - M;
+
+        #pragma omp critical
+        if (debugArray[tid] == 0)
+        {
+            std::cout << tid << ". " << work_begin_y << " / " << work_end_y << std::endl;
+            debugArray[tid] = 1;
+        }
 
         if (y < work_begin_y || y >= work_end_y)
         {
-            if (tid == numthreads - 1 && y >= work_end_y)
-            {
-                //do nothing
-            }
-            else
-            {
-                continue;
-            }
-
+            continue;
         }
 
-        int size_x = image.cols/2 + (tid % 2 == 1)*image.cols/2;
-        for (int x = image.cols/2 * (tid%2) ; x < size_x  ; x++)
+        for (int x = 0 ; x < image.cols; x++)
         {
             image.at<uint8_t>(y,x) = tid*10;
         }
@@ -372,10 +379,8 @@ int main(int argc, char* argv[])
         cv::cvtColor(image, gray, cv::COLOR_BGR2GRAY);
         //cv::resize(gray,gray,cv::Size(gray.cols/2,gray.rows/2));
 
-        /*
         openmp_test(gray);
         exit(0);
-        */
 
         /*
         cv::imshow("image", gray);
