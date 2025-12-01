@@ -381,11 +381,13 @@ int main(int argc, char* argv[])
         cv::imshow("image", gray);
         cv::waitKey();
         */
+        std::set<std::pair<int,int> > crack_pixels_speedup;
+        std::set<std::pair<int,int> > background_pixels_speedup;
         auto start = std::chrono::high_resolution_clock::now();
         cv::Mat percolatedImage;
         switch (cfg.method) {
             case speedup:
-                percolatedImage = percolationSpeedUpQ(gray,w,cfg.N,cfg.M,cfg.ts_roundness_threshold,cfg.t1_background_threshold);
+                percolatedImage = percolationSpeedUpQ(gray,w,cfg.N,cfg.M,cfg.ts_roundness_threshold,cfg.t1_background_threshold, crack_pixels_speedup, background_pixels_speedup);
                 break;
             case speed_parallel:
                 percolatedImage = percolationSpeedUpQParallel(gray,w,cfg.N,cfg.M,cfg.ts_roundness_threshold,cfg.t1_background_threshold, cfg.threads);

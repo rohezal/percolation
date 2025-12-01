@@ -18,7 +18,7 @@ float percolatePixel(const cv::Mat& image, float w, int N, int M, std::pair<int,
 int calculateBackgroundConstant (const cv::Mat& image);
 std::pair<std::set<std::pair<int,int> >, float> percolatePixelSpeedUpQ(const cv::Mat& image, float w, int N, int M, std::pair<int, int> current_pixel, float ts, std::set<std::pair<int,int> >& crack_pixels, std::set<std::pair<int,int> >& background_pixels, int background_constant, float t1_threshold_background);
 cv::Mat percolationSpeedUpQParallel(const cv::Mat& image, float w, int N, int M, float ts_threshold_roundness, float t1_threshold_background, const int numthreads);
-cv::Mat percolationSpeedUpQ(const cv::Mat& image, float w, int N, int M, float ts_threshold_roundness, float t1_threshold_background);
+cv::Mat percolationSpeedUpQ(const cv::Mat& image, float w, int N, int M, float ts_threshold_roundness, float t1_threshold_background, std::set<std::pair<int,int> > & crack_pixels, std::set<std::pair<int,int> >& background_pixels);
 cv::Mat percolate(const cv::Mat& image, float w, int N, int M, int skip_threshold=-1);
 void filterPixelWithPercolation(const cv::Mat& image, const cv::Point2i& current_pixel, std::map<std::pair<int,int>, float>& crack_pixels, std::map<std::pair<int,int>, float>& background_pixels,  float fc_max, float radius_max, int N, std::set<std::pair<int,int> >& all_classified_pixels);
 std::pair<std::map<std::pair<int,int>, float>,  std::map<std::pair<int,int>, float> >  percolationFilter(cv::Mat image, float fc_max, float radius_max, int M);
