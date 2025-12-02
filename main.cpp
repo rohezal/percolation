@@ -467,7 +467,7 @@ int main(int argc, char* argv[])
         imwrite(output_path,output_image);
         cv::Mat binary_image;
         cv::threshold(output_image,binary_image,128,255,cv::THRESH_BINARY);
-        imwrite("../results/"+image_name+"_"+skip_string+"_binary_image.png",binary_image);
+        imwrite("../results/"+image_name+"_"+skip_string+"_method_"+ std::to_string(cfg.method)+"_filter_"+std::to_string(cfg.filter)+"_binary_image.png",binary_image);
 
         std::cout << "Saved to: " << output_path << std::endl; // TODO: adjust the different methods
 

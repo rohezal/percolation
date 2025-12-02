@@ -668,6 +668,11 @@ cv::Mat percolationSpeedUpQ(const cv::Mat& image, float w, int N, int M, float t
                     else if (roundness < ts_threshold_roundness)
                     {
                         crack_pixels.insert(found_pixels.begin(), found_pixels.end());
+                        for (auto it = found_pixels.begin(); it != found_pixels.end(); ++it)
+                        {
+                            const std::pair<int,int> crack_pixel_as_pair = *it;
+                            resultImage.at<float>(crack_pixel_as_pair.second,crack_pixel_as_pair.first) = roundness ; // roundness;
+                        }
                     }
                     else
                     {
