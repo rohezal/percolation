@@ -282,6 +282,11 @@ void unittest_filter()
     cv::Mat background_image = cv::Mat(image.rows,image.cols,CV_8UC1,cv::Scalar(0));;
 
     cv::cvtColor(image, gray, cv::COLOR_BGR2GRAY);
+    printMatrixInfo(gray);
+
+    cv::imshow("window",gray);
+    cv::waitKey(0);
+
 
     auto start = std::chrono::high_resolution_clock::now();
     std::pair<std::map<std::pair<int,int>, float>,  std::map<std::pair<int,int>, float> > result_pixels = percolationFilter(gray,fc_max,radius_max,M);
@@ -372,8 +377,6 @@ void unrotateImage(cv::Mat& img)
 
 int main(int argc, char* argv[])
 {
-    unittest_filter();
-    exit(0);
     // Argument Parser
     try {
         Config cfg = parseArgs(argc, argv);
@@ -447,7 +450,7 @@ int main(int argc, char* argv[])
             cv::Mat image = cv::imread(cfg.image_path);
             printMatrixInfo(image);
             cv::cvtColor(image, percolatedImage, cv::COLOR_BGR2GRAY);
-            printMatrixInfo(gray);
+            printMatrixInfo(percolatedImage);
 
 
         }
@@ -479,9 +482,22 @@ int main(int argc, char* argv[])
             cv::Mat background_image = cv::Mat(percolatedImage.rows,percolatedImage.cols,CV_8UC1,cv::Scalar(0));;
 //
 //            cv::cvtColor(percolatedImage, grey, cv::COLOR_BGR2GRAY);
-            std::pair<std::map<std::pair<int,int>, float>,  std::map<std::pair<int,int>, float> > result_pixels = percolationFilter(percolatedImage,0.25f,20.0f,41);
 
-            //std::pair<std::map<std::pair<int,int>, float>,  std::map<std::pair<int,int>, float> > result_pixels = percolationFilter(percolatedImage, cfg.fc_max, cfg.radius_max, cfg.M);
+            /*
+            const float fc_max = 0.25f;
+            const float radius_max = 20.0f;
+            const int M = 41;
+
+            cv::cvtColor(image, gray, cv::COLOR_BGR2GRAY);
+            printMatrixInfo(gray);
+            cv::imshow("window",gray);
+            cv::waitKey(0);
+
+
+            std::pair<std::map<std::pair<int,int>, float>,  std::map<std::pair<int,int>, float> > result_pixels = percolationFilter(gray,fc_max,radius_max,M);
+            */
+
+            std::pair<std::map<std::pair<int,int>, float>,  std::map<std::pair<int,int>, float> > result_pixels = percolationFilter(percolatedImage, cfg.fc_max, cfg.radius_max, cfg.M);
 
             std::map<std::pair<int,int>, float> crack_pixels = result_pixels.first;
             std::map<std::pair<int,int>, float> background_pixels = result_pixels.second;
