@@ -14,7 +14,8 @@ enum percolation_method
 {
     classic,
     speedup,
-    speed_parallel
+    speed_parallel,
+    filter_only
 };
 
 struct Config {
@@ -69,6 +70,27 @@ void debug(Config cfg)
               << "help: " << cfg.help << std::endl;
 }
 
+static inline std::string depthToMacro(int depth) {
+    switch (depth) {
+        case CV_8U:  return "8U";
+        case CV_8S:  return "8S";
+        case CV_16U: return "16U";
+        case CV_16S: return "16S";
+        case CV_32S: return "32S";
+        case CV_32F: return "32F";
+        case CV_64F: return "64F";
+#if defined(CV_16F)
+        case CV_16F: return "16F";
+#endif
+        default:     return "User?"; // unknown/unsupported
+    }
+}
+
+void printMatrixInfo(const cv::Mat& image)
+{
+        std::cout << "\t" << image.rows << " " << image.cols << " " << depthToMacro(image.depth()) << " " << image.channels() << std::endl;
+}
+
 bool is_valid_input(const std::string& s)
 {
     std::istringstream iss(s);
@@ -99,6 +121,10 @@ Config parseArgs(int argc, char* argv[])
     else if(method == "speed_parallel")
     {
         cfg.method = speed_parallel;
+    }
+    else if(method == "filter_only")
+    {
+        cfg.method = filter_only;
     }
     else
     {
@@ -280,6 +306,7 @@ void unittest_filter()
 
     imwrite(image_path+"background_"+image_name,background_image);
     imwrite(image_path+"crackground_"+image_name,crack_image);
+    std::cout << "Wrote to: " << image_path+"background_"+image_name << std::endl;
 }
 
 
@@ -330,7 +357,7 @@ void rotateImage(cv::Mat& img)
 {
     if(img.rows < img.cols*4)
     {
-        cv::rotate(img, img, cv::ROTATE_90_CLOCKWISE);
+        //cv::rotate(img, img, cv::ROTATE_90_CLOCKWISE);
     }
 }
 
@@ -338,13 +365,15 @@ void unrotateImage(cv::Mat& img)
 {
     if(img.rows > img.cols*4)
     {
-        cv::rotate(img, img, cv::ROTATE_90_COUNTERCLOCKWISE);
+        //cv::rotate(img, img, cv::ROTATE_90_COUNTERCLOCKWISE);
     }
 }
 
 
 int main(int argc, char* argv[])
 {
+    unittest_filter();
+    exit(0);
     // Argument Parser
     try {
         Config cfg = parseArgs(argc, argv);
@@ -394,7 +423,10 @@ int main(int argc, char* argv[])
         cv::Mat gray;
 
         cv::cvtColor(image, gray, cv::COLOR_BGR2GRAY);
+
+        printMatrixInfo(gray);
         rotateImage(gray);
+        printMatrixInfo(gray);
         //cv::resize(gray,gray,cv::Size(gray.cols/2,gray.rows/2));
 
         /*
@@ -410,22 +442,35 @@ int main(int argc, char* argv[])
         std::set<std::pair<int,int> > background_pixels_speedup;
         auto start = std::chrono::high_resolution_clock::now();
         cv::Mat percolatedImage;
-        switch (cfg.method) {
-            case speedup:
-                percolatedImage = percolationSpeedUpQ(gray,w,cfg.N,cfg.M,cfg.ts_roundness_threshold,cfg.t1_background_threshold, crack_pixels_speedup, background_pixels_speedup);
-                break;
-            case speed_parallel:
-                percolatedImage = percolationSpeedUpQParallel(gray,w,cfg.N,cfg.M,cfg.ts_roundness_threshold,cfg.t1_background_threshold, cfg.threads);
-                break;
-            default:
-                percolatedImage = percolate(gray,w,cfg.N,cfg.M,skip_threshold);
+        if (cfg.method == filter_only)
+        {
+            cv::Mat image = cv::imread(cfg.image_path);
+            printMatrixInfo(image);
+            cv::cvtColor(image, percolatedImage, cv::COLOR_BGR2GRAY);
+            printMatrixInfo(gray);
+
 
         }
+        else
+        {
+            switch (cfg.method)
+            {
+                case speedup:
+                    percolatedImage = percolationSpeedUpQ(gray,w,cfg.N,cfg.M,cfg.ts_roundness_threshold,cfg.t1_background_threshold, crack_pixels_speedup, background_pixels_speedup);
+                    break;
+                case speed_parallel:
+                    percolatedImage = percolationSpeedUpQParallel(gray,w,cfg.N,cfg.M,cfg.ts_roundness_threshold,cfg.t1_background_threshold, cfg.threads);
+                    break;
+                default:
+                    percolatedImage = percolate(gray,w,cfg.N,cfg.M,skip_threshold);
+            }
+
+        }
+
         auto end = std::chrono::high_resolution_clock::now();
         auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(end - start);
 
         unrotateImage(percolatedImage);
-
 
         if(cfg.filter) // TODO: Fix
         {
@@ -434,8 +479,9 @@ int main(int argc, char* argv[])
             cv::Mat background_image = cv::Mat(percolatedImage.rows,percolatedImage.cols,CV_8UC1,cv::Scalar(0));;
 //
 //            cv::cvtColor(percolatedImage, grey, cv::COLOR_BGR2GRAY);
+            std::pair<std::map<std::pair<int,int>, float>,  std::map<std::pair<int,int>, float> > result_pixels = percolationFilter(percolatedImage,0.25f,20.0f,41);
 
-            std::pair<std::map<std::pair<int,int>, float>,  std::map<std::pair<int,int>, float> > result_pixels = percolationFilter(percolatedImage, cfg.fc_max, cfg.radius_max, cfg.M);
+            //std::pair<std::map<std::pair<int,int>, float>,  std::map<std::pair<int,int>, float> > result_pixels = percolationFilter(percolatedImage, cfg.fc_max, cfg.radius_max, cfg.M);
 
             std::map<std::pair<int,int>, float> crack_pixels = result_pixels.first;
             std::map<std::pair<int,int>, float> background_pixels = result_pixels.second;
@@ -451,6 +497,9 @@ int main(int argc, char* argv[])
                 const std::pair<int,int> temp_coords = it->first;
                 background_image.at<uint8_t>(temp_coords.second,temp_coords.first) = 255;
             }
+
+            printMatrixInfo(crack_image);
+
 
             imwrite(image_name+"_background.png",background_image);
             imwrite(image_name+"_crackground.png",crack_image);

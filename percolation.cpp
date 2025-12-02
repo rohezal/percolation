@@ -825,7 +825,7 @@ void filterPixelWithPercolation(const cv::Mat& image, const cv::Point2i& current
     }
 }
 
-std::pair<std::map<std::pair<int,int>, float>,  std::map<std::pair<int,int>, float> >  percolationFilter(cv::Mat image, float fc_max, float radius_max, int M)
+std::pair<std::map<std::pair<int,int>, float>,  std::map<std::pair<int,int>, float> >  percolationFilter(cv::Mat& image, float fc_max, float radius_max, int M)
 {
 
     std::map<std::pair<int,int>, float> crack_pixels;
