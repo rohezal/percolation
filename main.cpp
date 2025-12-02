@@ -326,6 +326,23 @@ void openmp_test(cv::Mat& image_given)
     cv::imwrite("/home/rohezal/openmptest.png",image);
 }
 
+void rotateImage(cv::Mat& img)
+{
+    if(img.rows < img.cols*4)
+    {
+        cv::rotate(img, img, cv::ROTATE_90_CLOCKWISE);
+    }
+}
+
+void unrotateImage(cv::Mat& img)
+{
+    if(img.rows > img.cols*4)
+    {
+        cv::rotate(img, img, cv::ROTATE_90_COUNTERCLOCKWISE);
+    }
+}
+
+
 int main(int argc, char* argv[])
 {
     // Argument Parser
@@ -377,10 +394,13 @@ int main(int argc, char* argv[])
         cv::Mat gray;
 
         cv::cvtColor(image, gray, cv::COLOR_BGR2GRAY);
+        rotateImage(gray);
         //cv::resize(gray,gray,cv::Size(gray.cols/2,gray.rows/2));
 
+        /*
         openmp_test(gray);
         exit(0);
+        */
 
         /*
         cv::imshow("image", gray);
@@ -403,6 +423,9 @@ int main(int argc, char* argv[])
         }
         auto end = std::chrono::high_resolution_clock::now();
         auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(end - start);
+
+        unrotateImage(percolatedImage);
+
 
         if(cfg.filter) // TODO: Fix
         {
