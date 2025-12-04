@@ -418,6 +418,7 @@ cv::Mat percolationSpeedUpQParallel(const cv::Mat& image, float w, int N, int M,
 
     int lines_to_process = (image.rows - 2*M);
     int working_threads = std::min(lines_to_process / M, numthreads);
+    working_threads = (working_threads >0) ? working_threads : 1;
     std::cout << "Number of parallel threads (dependend of image rows): " << working_threads << std::endl;
 
 

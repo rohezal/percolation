@@ -496,8 +496,9 @@ int main(int argc, char* argv[])
 
             std::pair<std::map<std::pair<int,int>, float>,  std::map<std::pair<int,int>, float> > result_pixels = percolationFilter(gray,fc_max,radius_max,M);
             */
-
-            std::pair<std::map<std::pair<int,int>, float>,  std::map<std::pair<int,int>, float> > result_pixels = percolationFilter(percolatedImage, cfg.fc_max, cfg.radius_max, cfg.M);
+            cv::Mat output_image;
+            percolatedImage.convertTo(output_image, CV_8U, 255.0);
+            std::pair<std::map<std::pair<int,int>, float>,  std::map<std::pair<int,int>, float> > result_pixels = percolationFilter(output_image, cfg.fc_max, cfg.radius_max, cfg.M);
 
             std::map<std::pair<int,int>, float> crack_pixels = result_pixels.first;
             std::map<std::pair<int,int>, float> background_pixels = result_pixels.second;
