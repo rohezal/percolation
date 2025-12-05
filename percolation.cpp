@@ -442,7 +442,7 @@ cv::Mat percolationSpeedUpQParallel(const cv::Mat& image, float w, int N, int M,
         result_images[i] = cv::Mat(image.rows, image.cols, CV_32F, cv::Scalar(1));
     }
 
-#pragma omp parallel num_threads(working_threads)
+    #pragma omp parallel num_threads(working_threads)
     for (int y = 0; y < image.rows; y++)
     {
         const int tid = omp_get_thread_num();
@@ -516,6 +516,8 @@ cv::Mat percolationSpeedUpQParallel(const cv::Mat& image, float w, int N, int M,
         }
     }
 
+    cv::imwrite("../results/parallel_image.pfm", resultImage);
+
     cv::Mat combine_image = cv::Mat(image.rows,image.cols,CV_32F ,cv::Scalar(0));
     std::set<std::pair<int,int> > result_set;
 
@@ -571,6 +573,8 @@ cv::Mat percolationSpeedUpQParallel(const cv::Mat& image, float w, int N, int M,
     std::cout << "All Pixels in Image: " << image.rows * image.cols - (M*2*image.rows) - (M*2*image.cols) + M*M*4 /*corners*/ << std::endl;
 
     cv::Mat seriell_image = percolationSpeedUpQ(image, w, N, M, ts_threshold_roundness, t1_threshold_background, combined_crack_pixels, combined_background_pixels);
+    cv::imwrite("../results/serial_image.pfm", seriell_image);
+
 
     cv::Mat seriell_png;
     seriell_image.convertTo(seriell_png, CV_8U, 255.0);
@@ -587,9 +591,16 @@ cv::Mat percolationSpeedUpQParallel(const cv::Mat& image, float w, int N, int M,
     {
         for(int y = 0; y < rows; ++y)
         {
-            merged_images.at<float>(y, x) = std::min(combine_image.at<float>(y, x), seriell_image.at<float>(y, x));
+            merged_images.at<float>(y, x) = std::min(resultImage.at<float>(y, x), seriell_image.at<float>(y, x));
         }
     }
+
+    cv::imshow("Merged Image", merged_images);
+    cv::waitKey(0);
+
+    cv::imwrite("../results/merged_images.pfm", merged_images);
+
+
     cv::Mat combinedOutputImageAfter;
     seriell_image.convertTo(combinedOutputImageAfter, CV_8U, 255.0);
 

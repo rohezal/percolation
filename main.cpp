@@ -40,7 +40,7 @@ void printUsage()
 {
     std::cout << "Usage: ./percolation <method> <path> [options] \n\n"
               << "Positional arguments:\n"
-              << "  method, STR                   Processing method: classic | speedup | speed_parallel.\n"
+              << "  method, STR                   Processing method: classic | speedup | speed_parallel | filter_only.\n"
               << "  image, STR                    Path to the image file.\n\n"
               << "Options:\n"
               << "  --filter, BOOL                Enables the denoise filter (default: false).\n"
@@ -362,7 +362,7 @@ void rotateImage(cv::Mat& img)
 {
     if(img.rows < img.cols*4)
     {
-        //cv::rotate(img, img, cv::ROTATE_90_CLOCKWISE);
+        cv::rotate(img, img, cv::ROTATE_90_CLOCKWISE);
     }
 }
 
@@ -370,7 +370,7 @@ void unrotateImage(cv::Mat& img)
 {
     if(img.rows > img.cols*4)
     {
-        //cv::rotate(img, img, cv::ROTATE_90_COUNTERCLOCKWISE);
+        cv::rotate(img, img, cv::ROTATE_90_COUNTERCLOCKWISE);
     }
 }
 
@@ -422,14 +422,18 @@ int main(int argc, char* argv[])
         //auto x = std::views::split(image_name,".").front();
 
         //cv::Mat image = cv::imread("../data/crack.png");
-        cv::Mat image = cv::imread(cfg.image_path);
+        cv::Mat image;
         cv::Mat gray;
 
+    if (cfg.method != filter_only)
+    {
+        image = cv::imread(cfg.image_path);
         cv::cvtColor(image, gray, cv::COLOR_BGR2GRAY);
-
         printMatrixInfo(gray);
         rotateImage(gray);
         printMatrixInfo(gray);
+    }
+
         //cv::resize(gray,gray,cv::Size(gray.cols/2,gray.rows/2));
 
         /*
@@ -447,9 +451,8 @@ int main(int argc, char* argv[])
         cv::Mat percolatedImage;
         if (cfg.method == filter_only)
         {
-            cv::Mat image = cv::imread(cfg.image_path);
+            percolatedImage = cv::imread(cfg.image_path, cv::IMREAD_UNCHANGED);
             printMatrixInfo(image);
-            cv::cvtColor(image, percolatedImage, cv::COLOR_BGR2GRAY);
             printMatrixInfo(percolatedImage);
 
 
@@ -467,13 +470,12 @@ int main(int argc, char* argv[])
                 default:
                     percolatedImage = percolate(gray,w,cfg.N,cfg.M,skip_threshold);
             }
-
+            unrotateImage(percolatedImage);
         }
 
         auto end = std::chrono::high_resolution_clock::now();
         auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(end - start);
 
-        unrotateImage(percolatedImage);
 
         if(cfg.filter) // TODO: Fix
         {
@@ -496,6 +498,9 @@ int main(int argc, char* argv[])
 
             std::pair<std::map<std::pair<int,int>, float>,  std::map<std::pair<int,int>, float> > result_pixels = percolationFilter(gray,fc_max,radius_max,M);
             */
+
+            //cfg.fc_max = 0.4f; slower but works better
+
             cv::Mat output_image;
             percolatedImage.convertTo(output_image, CV_8U, 255.0);
             std::pair<std::map<std::pair<int,int>, float>,  std::map<std::pair<int,int>, float> > result_pixels = percolationFilter(output_image, cfg.fc_max, cfg.radius_max, cfg.M);
@@ -520,6 +525,11 @@ int main(int argc, char* argv[])
 
             imwrite(image_name+"_background.png",background_image);
             imwrite(image_name+"_crackground.png",crack_image);
+            cv::imshow("Filtered Crack", crack_image);
+            cv::waitKey(0);
+            cv::imshow("Filtered Background_image", background_image);
+            cv::waitKey(0);
+
         }
 
         std::cout << "Runtime: " << duration.count() << std::endl;
